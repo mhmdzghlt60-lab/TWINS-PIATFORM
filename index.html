@@ -10,7 +10,6 @@
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
   <style>
-    /* تنسيقات نظام المنصة المتكامل المتوافق مع هوية موقعك */
     #bac-floating-bar {
       position: fixed; top: 15px; left: 15px; z-index: 9999;
       display: flex; gap: 10px; font-family: 'Cairo', sans-serif;
@@ -57,7 +56,7 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <!-- شريط التحكم العلوي (تسجيل الدخول / لوحة التحكم / المواد) -->
+  <!-- شريط التحكم العلوي -->
   <div id="bac-floating-bar">
     <button class="bac-btn" onclick="openModal('subjects-modal'); loadSubjectsData();">📚 المواد والدروس</button>
     <button class="bac-btn bac-btn-secondary" id="auth-bar-btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>
@@ -198,3 +197,6 @@
       document.getElementById('new-lesson-pdf').value = '';
     }
 
+    async function loadSubjectsData() {
+      const { data } = await _supabase.from('subjects').select('*, lessons(*)');
+      const box = document.getElementById('subjects-container');
