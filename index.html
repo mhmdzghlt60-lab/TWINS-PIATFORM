@@ -5,193 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>رحلة البكالوريا | المنصة التعليمية</title>
   <link href="https://googleapis.com" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #050d0a;
-      --card: #0b1914;
-      --border: rgba(16, 185, 129, 0.25);
-      --primary: #10b981;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
-    body { background: radial-gradient(circle at top, #0d261e 0%, var(--bg) 60%); color: var(--text); min-height: 100vh; }
-    header {
-      background: rgba(11, 25, 20, 0.9); backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border); padding: 15px 6%;
-      display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;
-    }
-    .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; color: #fff; }
-    .logo-mark {
-      width: 38px; height: 38px; background: var(--primary); color: #050d0a;
-      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px;
-    }
-    .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .btn {
-      background: var(--primary); color: #050d0a; border: none; padding: 9px 18px;
-      border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.2s;
-    }
-    .btn:hover { filter: brightness(1.1); }
-    .btn-admin { background: #2563eb; color: #fff; }
-    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #f87171; padding: 4px 10px; font-size: 12px; }
-    .hero { text-align: center; padding: 50px 20px 30px; max-width: 750px; margin: auto; }
-    .badge {
-      display: inline-block; background: rgba(16, 185, 129, 0.12); border: 1px solid var(--border);
-      color: var(--primary); padding: 5px 15px; border-radius: 50px; font-size: 13px; font-weight: 700; margin-bottom: 12px;
-    }
-    .hero h1 { font-size: 34px; font-weight: 900; margin-bottom: 10px; color: #fff; }
-    .hero p { color: var(--muted); font-size: 16px; }
-    .container { max-width: 1100px; margin: 20px auto 60px; padding: 0 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 20px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
-    .card h3 { color: var(--primary); font-size: 20px; }
-    .lesson-item {
-      background: var(--bg); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
-      padding: 10px 12px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .lesson-links { display: flex; gap: 6px; align-items: center; }
-    .lesson-links a { text-decoration: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
-    .modal {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
-      z-index: 1000; justify-content: center; align-items: center; padding: 15px;
-    }
-    .modal-box {
-      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
-      padding: 25px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto; position: relative;
-    }
-    .close-btn {
-      position: absolute; top: 15px; left: 15px; background: var(--danger); color: #fff;
-      border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: bold;
-    }
-    input, select {
-      width: 100%; padding: 11px; margin: 8px 0; background: var(--bg);
-      border: 1px solid var(--border); border-radius: 10px; color: #fff; font-size: 14px;
-    }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
   <header>
     <div class="logo">
       <div class="logo-mark">ر</div>
       <span>رحلة البكالوريا</span>
     </div>
     <div class="nav-actions" id="nav-actions">
-      <button class="btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>
+      <a href="login.html" class="btn">تسجيل الدخول</a>
     </div>
   </header>
 
   <section class="hero">
-    <div class="badge" id="status-badge">✨ منصتك التعليمية المتكاملة للبكالوريا</div>
+    <div class="badge">✨ منصتك التعليمية المتكاملة للبكالوريا</div>
     <h1>رحلتك نحو التفوق تبدأ من هنا</h1>
     <p>جميع الدروس، الملخصات، والشروحات منظمة في مكان واحد</p>
   </section>
 
   <main class="container">
     <div id="subjects-grid" class="grid">
-      <p style="text-align:center; grid-column:1/-1; color:var(--muted);">جاري تحميل المواد الدراسية...</p>
+      <p style="text-align:center; grid-column:1/-1; color:#94a3b8;">جاري تحميل المواد الدراسية...</p>
     </div>
   </main>
 
-  <div id="auth-modal" class="modal">
-    <div class="modal-box">
-      <button class="close-btn" onclick="closeModal('auth-modal')">✕</button>
-      <h2 id="auth-title" style="color:var(--primary); margin-bottom:12px;">تسجيل الدخول</h2>
-      <input type="text" id="auth-name" placeholder="الاسم الكامل" style="display:none;">
-      <input type="email" id="auth-email" placeholder="البريد الإلكتروني">
-      <input type="password" id="auth-pass" placeholder="كلمة المرور">
-      <button class="btn" style="width:100%; margin-top:10px;" id="auth-btn" onclick="handleAuth()">دخول</button>
-      <p style="text-align:center; margin-top:14px; font-size:13px; color:var(--muted); cursor:pointer;" id="auth-switch" onclick="switchAuthMode()">ليس لديك حساب؟ أنشئ حساب طالب جديد</p>
-    </div>
-  </div>
-
-  <div id="admin-modal" class="modal">
-    <div class="modal-box">
-      <button class="close-btn" onclick="closeModal('admin-modal')">✕</button>
-      <h2 style="color:var(--primary); margin-bottom:15px;">👑 لوحة تحكم المالك</h2>
-      <h4>1. إضافة مادة جديدة</h4>
-      <input type="text" id="sub-title" placeholder="اسم المادة (مثلاً: الرياضيات)">
-      <input type="text" id="sub-desc" placeholder="وصف مختصر للمادة">
-      <button class="btn" style="width:100%;" onclick="addSubject()">إضافة المادة</button>
-      <hr style="border:0; border-top:1px solid var(--border); margin:18px 0;">
-      <h4>2. إضافة درس أو رفع ملف</h4>
-      <select id="admin-subjects-select"><option value="">اختر المادة...</option></select>
-      <input type="text" id="lesson-title" placeholder="عنوان الدرس">
-      <input type="url" id="lesson-video" placeholder="رابط فيديو يوتيوب (اختياري)">
-      <label style="font-size:12px; color:var(--muted); display:block; margin-top:6px;">اختر ملف PDF أو صورة من جهازك:</label>
-      <input type="file" id="lesson-file" accept=".pdf,.png,.jpg,.jpeg">
-      <input type="url" id="lesson-pdf-url" placeholder="أو ضع رابط ملف خارجي (اختياري)">
-      <button class="btn" style="width:100%; margin-top:10px;" id="publish-btn" onclick="addLesson()">نشر الدرس</button>
-    </div>
-  </div>
-
   <script src="https://jsdelivr.net"></script>
-  <script>
-    const SUPABASE_URL = 'https://' + 'iyiksxplsfzzfaupjcna.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
-    const OWNER_EMAIL = 'mhmdzghlt60@gmail.com';
-    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let isLogin = true;
-    let isOwner = false;
-
-    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-    function switchAuthMode() {
-      isLogin = !isLogin;
-      document.getElementById('auth-title').innerText = isLogin ? 'تسجيل الدخول' : 'حساب طالب جديد';
-      document.getElementById('auth-btn').innerText = isLogin ? 'دخول' : 'تسجيل';
-      document.getElementById('auth-switch').innerText = isLogin ? 'ليس لديك حساب؟ أنشئ حساب طالب جديد' : 'لديك حساب بالفعل؟ سجل دخولك';
-      document.getElementById('auth-name').style.display = isLogin ? 'none' : 'block';
-    }
-
-    async function handleAuth() {
-      const email = document.getElementById('auth-email').value.trim();
-      const password = document.getElementById('auth-pass').value;
-      const fullName = document.getElementById('auth-name').value.trim();
-      if (!email || !password) return alert('أدخل البريد الإلكتروني وكلمة المرور');
-
-      if (isLogin) {
-        const { error } = await _supabase.auth.signInWithPassword({ email, password });
-        if (error) return alert('خطأ في الدخول: ' + error.message);
-        closeModal('auth-modal');
-        await refreshApp();
-      } else {
-        const { error } = await _supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
-        if (error) return alert('خطأ: ' + error.message);
-        alert('تم إنشاء الحساب بنجاح! سجل دخولك الآن.');
-        switchAuthMode();
-      }
-    }
-
-    async function refreshApp() {
-      const badge = document.getElementById('status-badge');
-      const nav = document.getElementById('nav-actions');
-      const { data: { user } } = await _supabase.auth.getUser();
-      isOwner = false;
-
-      if (!user) {
-        badge.innerText = '✨ منصتك التعليمية المتكاملة للبكالوريا';
-        nav.innerHTML = `<button class="btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>`;
-      } else {
-        const { data: profile } = await _supabase.from('profiles').select('*').eq('id', user.id).single();
-        isOwner = (user.email.toLowerCase() === OWNER_EMAIL) || (profile && profile.role === 'admin');
-        badge.innerText = isOwner ? `👑 وضع المالك: ${user.email}` : `👋 أهلاً بك يا ${profile?.full_name || user.email}`;
-        nav.innerHTML = `
-          ${isOwner ? `<button class="btn btn-admin" onclick="openAdmin()">👑 لوحة المالك</button>` : ''}
-          <button class="btn btn-outline" onclick="logout()">خروج</button>
-        `;
-      }
-      await loadSubjects();
-    }
-
-    async function logout() {
-      await _supabase.auth.signOut();
-      await refreshApp();
-    }
-
-    async function openAdmin() {
-      if (!isOwner) return;
+  <script src="supabase-config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
