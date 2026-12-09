@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | رحلة البكالوريا</title>
+    <style>
+        body { font-family: Tahoma, Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 700px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #27ae60; padding-bottom: 10px; }
+        .section { margin-bottom: 30px; }
+        input, select, textarea { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        button { background: #27ae60; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-size: 15px; width: 100%; }
+        button:hover { background: #219150; }
+        .logout { background: #e74c3c; width: auto; float: left; padding: 8px 15px; }
+        .msg { margin-top: 10px; font-weight: bold; color: #27ae60; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="logout" onclick="logout()">تسجيل خروج</button>
+    <h2>لوحة تحكم المدير</h2>
+
+    <!-- قسم إضافة مادة دراسية -->
+    <div class="section">
+        <h3>1. إضافة مادة دراسية جديدة</h3>
+        <input type="text" id="sub-title" placeholder="اسم المادة (مثلاً: الرياضيات)">
+        <textarea id="sub-desc" placeholder="وصف مختصر للمادة"></textarea>
+        <button onclick="addSubject()">إضافة المادة</button>
+        <div id="sub-msg" class="msg"></div>
+    </div>
+
+    <!-- قسم إضافة درس -->
+    <div class="section">
+        <h3>2. إضافة درس أو ملخص</h3>
+        <select id="subject-select"><option value="">اختر المادة...</option></select>
+        <input type="text" id="lesson-title" placeholder="عنوان الدرس">
+        <input type="url" id="video-url" placeholder="رابط فيديو الشرح (يوتيوب مثلاً)">
+        <input type="url" id="pdf-url" placeholder="رابط ملف الملخص (PDF)">
+        <button onclick="addLesson()">نشر الدرس</button>
+        <div id="lesson-msg" class="msg"></div>
+    </div>
+</div>
+
+<script src="https://jsdelivr.net"></script>
+<script src="supabase-config.js"></script>
+<script>
+    // حماية الصفحة: التأكد أن المستخدم مدير
+    async function checkAdmin() {
+        const { data: { user } } = await _supabase.auth.getUser();
+        if (!user) { window.location.href = 'login.html'; return; }
+
+        const { data: profile } = await _supabase.from('profiles').select('role').eq('id', user.id).single();
+        if (!profile || profile.role !== 'admin') {
+            alert('غير مسموح لك بدخول لوحة التحكم');
+            window.location.href = 'index.html';
+        } else {
+            loadSubjects();
+        }
+    }
+
+    // جلب المواد لعرضها في القائمة
+    async function loadSubjects() {
+        const { data } = await _supabase.from('subjects').select('*');
+        const select = document.getElementById('subject-select');
+        select.innerHTML = '<option value="">اختر المادة...</option>';
+        if (data) {
+            data.forEach(sub => {
+                select.innerHTML += `<option value="${sub.id}">${sub.title}</option>`;
+            });
+        }
+    }
+
+    // إضافة مادة
+    async function addSubject() {
+        const title = document.getElementById('sub-title').value;
+        const description = document.getElementById('sub-desc').value;
+        const { error } = await _supabase.from('subjects').insert([{ title, description }]);
+        if (error) { alert(error.message); return; }
+        document.getElementById('sub-msg').innerText = 'تمت إضافة المادة بنجاح!';
+        document.getElementById('sub-title').value = '';
+        document.getElementById('sub-desc').value = '';
+        loadSubjects();
+    }
+
+    // إضافة درس
+    async function addLesson() {
+        const subject_id = document.getElementById('subject-select').value;
+        const title = document.getElementById('lesson-title').value;
+        const video_url = document.getElementById('video-url').value;
+        const pdf_url = document.getElementById('pdf-url').value;
+        if (!subject_id || !title) { alert('اختر المادة واكتب عنوان الدرس'); return; }
+
+        const { error } = await _supabase.from('lessons').insert([{ subject_id, title, video_url, pdf_url }]);
+        if (error) { alert(error.message); return; }
+        document.getElementById('lesson-msg').innerText = 'تم نشر الدرس بنجاح!';
+        document.getElementById('lesson-title').value = '';
+        document.getElementById('video-url').value = '';
+        document.getElementById('pdf-url').value = '';
+    }
+
+    async function logout() {
+        await _supabase.auth.signOut();
+        window.location.href = 'login.html';
+    }
+
+    checkAdmin();
+</script>
+</body>
+</html>
