@@ -1,12 +1,10 @@
 "use strict";
 
-/* رحلة البكالوريا - واجهة أولية قابلة للربط بالسيرفر لاحقًا */
+/* رحلة البكالوريا - النسخة المتصلة بـ Supabase */
 
 const APP = {
   name: "رحلة البكالوريا",
-  slogan: "رحلتك نحو التفوق تبدأ من هنا",
-  ownerEmail: "owner@rehlat-albaccalaurea.local",
-  ownerName: "مالك المنصة"
+  slogan: "رحلتك نحو التفوق تبدأ من هنا"
 };
 
 const subjects = [
@@ -21,9 +19,9 @@ const subjects = [
 ];
 
 const demoLessons = [
-  { id: 1, title: "مقدمة الدرس الأول", duration: "20 دقيقة", video: "", pdf: "" },
-  { id: 2, title: "شرح المفاهيم الأساسية", duration: "35 دقيقة", video: "", pdf: "" },
-  { id: 3, title: "تدريبات وتطبيقات", duration: "25 دقيقة", video: "", pdf: "" }
+  { id: 1, title: "مقدمة الدرس الأول", duration: "20 دقيقة" },
+  { id: 2, title: "شرح المفاهيم الأساسية", duration: "35 دقيقة" },
+  { id: 3, title: "تدريبات وتطبيقات", duration: "25 دقيقة" }
 ];
 
 let state = {
@@ -34,12 +32,36 @@ let state = {
   subject: null,
   lesson: null,
   sidebarOpen: false,
-  students: [],
-  admins: [],
-  announcements: []
+  announcements: [],
+  authLoading: false
 };
 
 const app = document.getElementById("app");
+
+/* أدوات مساعدة */
+
+function toast(message) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+
+  el.textContent = message;
+  el.classList.add("show");
+
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => {
+    el.classList.remove("show");
+  }, 3200);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
 
 function readStore(key, fallback) {
   try {
@@ -58,24 +80,7 @@ function writeStore(key, value) {
   }
 }
 
-function toast(message) {
-  const el = document.getElementById("toast");
-  if (!el) return;
-  el.textContent = message;
-  el.classList.add("show");
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => el.classList.remove("show"), 2600);
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  }[c]));
-}
+/* بيانات الحساب والصلاحيات */
 
 function currentUser() {
   return state.user;
@@ -92,12 +97,27 @@ function isAdmin() {
 function hasPermission(permission) {
   if (isOwner()) return true;
   if (!isAdmin()) return false;
+
   return Array.isArray(state.user.permissions) &&
     state.user.permissions.includes(permission);
 }
 
+function roleName(role) {
+  return role === "OWNER" ? "المالك" :
+    role === "ADMIN" ? "مشرف" : "طالب";
+}
+
+/* التنقل */
+
 function setPage(page) {
   const ownerOnlyPages = ["admins", "manageStudents"];
+
+  if (!state.user &&
+      !["welcome", "login", "register"].includes(page)) {
+    state.page = "login";
+    render();
+    return;
+  }
 
   if (ownerOnlyPages.includes(page) && !isOwner()) {
     toast("هذه الإدارة متاحة للمالك فقط");
@@ -115,27 +135,42 @@ function setPage(page) {
 
   state.page = page;
   state.sidebarOpen = false;
+
   render();
   window.scrollTo(0, 0);
 }
 
-function logout() {
-  state.user = null;
-  state.page = "welcome";
-  render();
+/* تسجيل الخروج */
+
+async function logout() {
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) throw error;
+
+    state.user = null;
+    state.page = "welcome";
+
+    render();
+    toast("تم تسجيل الخروج");
+
+  } catch (error) {
+    console.error(error);
+    toast("تعذر تسجيل الخروج");
+  }
 }
 
+/* الإعلانات المحلية المؤقتة */
+
 function loadData() {
-  state.students = readStore("rb_students", []);
-  state.admins = readStore("rb_admins", []);
   state.announcements = readStore("rb_announcements", []);
 }
 
-function saveData() {
-  writeStore("rb_students", state.students);
-  writeStore("rb_admins", state.admins);
+function saveAnnouncements() {
   writeStore("rb_announcements", state.announcements);
 }
+
+/* التصميم الرئيسي */
 
 function brand() {
   return `<div class="brand">
@@ -150,25 +185,38 @@ function brand() {
 function header() {
   return `<header class="topbar">
     <div style="display:flex;align-items:center;gap:12px">
-      <button class="icon-btn mobile-menu" onclick="toggleSidebar()">☰</button>
+      ${state.user
+        ? `<button class="icon-btn mobile-menu"
+            onclick="toggleSidebar()">☰</button>`
+        : ""}
       ${brand()}
     </div>
+
     <div class="top-actions">
-      ${state.user ? `<span class="user-chip">${escapeHTML(state.user.name)} · ${roleName(state.user.role)}</span>
-      <button class="icon-btn" title="الملف الشخصي" onclick="setPage('profile')">👤</button>` : ""}
-      <button class="icon-btn" title="الإشعارات" onclick="setPage('notifications')">♢</button>
+      ${state.user ? `
+        <span class="user-chip">
+          ${escapeHTML(state.user.name)}
+          · ${roleName(state.user.role)}
+        </span>
+
+        <button class="icon-btn"
+          title="الملف الشخصي"
+          onclick="setPage('profile')">👤</button>
+
+        <button class="icon-btn"
+          title="الإشعارات"
+          onclick="setPage('notifications')">♢</button>
+      ` : ""}
     </div>
   </header>`;
 }
 
-function roleName(role) {
-  return role === "OWNER" ? "المالك" :
-    role === "ADMIN" ? "مشرف" : "طالب";
-}
-
 function navItem(page, icon, label) {
-  return `<button class="nav-btn ${state.page === page ? "active" : ""}" onclick="setPage('${page}')">
-    <span class="nav-icon">${icon}</span>${label}</button>`;
+  return `<button class="nav-btn ${state.page === page ? "active" : ""}"
+    onclick="setPage('${page}')">
+    <span class="nav-icon">${icon}</span>
+    ${label}
+  </button>`;
 }
 
 function sidebar() {
@@ -176,164 +224,468 @@ function sidebar() {
 
   return `<aside class="sidebar ${state.sidebarOpen ? "open" : ""}">
     <div class="side-label">القائمة الرئيسية</div>
-    ${navItem("home","⌂","الرئيسية")}
-    ${navItem("subjects","▤","المواد الدراسية")}
-    ${navItem("exams","✎","الامتحانات")}
-    ${navItem("library","▣","المكتبة")}
-    ${navItem("progress","▥","تقدمي الدراسي")}
-    ${navItem("community","◎","مجتمع الطلاب")}
-    ${navItem("notifications","♢","الإشعارات")}
+
+    ${navItem("home", "⌂", "الرئيسية")}
+    ${navItem("subjects", "▤", "المواد الدراسية")}
+    ${navItem("exams", "✎", "الامتحانات")}
+    ${navItem("library", "▣", "المكتبة")}
+    ${navItem("progress", "▥", "تقدمي الدراسي")}
+    ${navItem("community", "◎", "مجتمع الطلاب")}
+    ${navItem("notifications", "♢", "الإشعارات")}
+
     <div class="side-label">حسابي</div>
-    ${navItem("profile","♙","الملف الشخصي")}
-    ${navItem("settings","⚙","الإعدادات")}
-    ${isOwner() ? `<div class="side-label">إدارة المالك</div>
-      ${navItem("admin","♛","إدارة المنصة")}` :
-      isAdmin() ? `<div class="side-label">الإدارة</div>
-      ${navItem("admin","⚙","لوحة المشرف")}` : ""}
+
+    ${navItem("profile", "♙", "الملف الشخصي")}
+    ${navItem("settings", "⚙", "الإعدادات")}
+
+    ${(isOwner() || isAdmin()) ? `
+      <div class="side-label">الإدارة</div>
+      ${navItem(
+        "admin",
+        isOwner() ? "♛" : "⚙",
+        isOwner() ? "إدارة المنصة" : "لوحة المشرف"
+      )}
+    ` : ""}
+
     <button class="nav-btn" onclick="logout()">
-      <span class="nav-icon">⇥</span>تسجيل الخروج
+      <span class="nav-icon">⇥</span>
+      تسجيل الخروج
     </button>
+
     <div class="notice" style="margin-top:20px">
-      منصة رحلة البكالوريا<br>نسخة تجريبية قيد التطوير
+      منصة رحلة البكالوريا<br>
+      نسخة قيد التطوير
     </div>
   </aside>`;
 }
 
 function shell(content) {
-  return `${header()}<div class="layout">${sidebar()}<main class="main">${content}
-    <div class="footer">© ${new Date().getFullYear()} رحلة البكالوريا — جميع الحقوق محفوظة</div>
-  </main></div>`;
+  return `${header()}
+    <div class="layout">
+      ${sidebar()}
+
+      <main class="main">
+        ${content}
+
+        <div class="footer">
+          © ${new Date().getFullYear()}
+          رحلة البكالوريا — جميع الحقوق محفوظة
+        </div>
+      </main>
+    </div>`;
 }
+
+/* الصفحة الترحيبية */
 
 function welcomePage() {
   return `<div class="form-wrap" style="text-align:center;margin-top:7vh">
-    <div class="brand-mark" style="margin:auto;width:85px;height:85px;font-size:48px">ر</div>
+
+    <div class="brand-mark"
+      style="margin:auto;width:85px;height:85px;font-size:48px">
+      ر
+    </div>
+
     <h2 style="margin-top:17px">رحلة البكالوريا</h2>
+
     <p>${APP.slogan}</p>
+
     <div class="hero" style="text-align:right;margin:25px 0;padding:22px">
       <h1>مستقبلك يبدأ بخطوة</h1>
-      <p>بيئة تعليمية تجمع الشرح والمراجعة والتدريب ومتابعة مستواك الدراسي في مكان واحد.</p>
+
+      <p>
+        بيئة تعليمية تجمع الشرح والمراجعة والتدريب
+        ومتابعة مستواك الدراسي في مكان واحد.
+      </p>
     </div>
-    <button class="btn" onclick="setPage('login')">ابدأ رحلتك الآن</button>
-    <button class="btn btn-outline" style="width:100%;margin-top:10px" onclick="setPage('register')">إنشاء حساب طالب</button>
-    <div class="form-foot">منصة تعليمية مصرية لجميع طلاب الثانوية</div>
+
+    <button class="btn" onclick="setPage('login')">
+      ابدأ رحلتك الآن
+    </button>
+
+    <button class="btn btn-outline"
+      style="width:100%;margin-top:10px"
+      onclick="setPage('register')">
+      إنشاء حساب طالب
+    </button>
+
+    <div class="form-foot">
+      منصة تعليمية مصرية لجميع طلاب الثانوية
+    </div>
+
   </div>`;
 }
+
+/* صفحة تسجيل الدخول */
 
 function loginPage() {
   return `<div class="form-wrap">
+
     <h2>تسجيل الدخول</h2>
+
     <p>أهلاً بعودتك إلى رحلة البكالوريا</p>
+
     <form onsubmit="login(event)">
+
       <div class="field">
         <label>البريد الإلكتروني</label>
-        <input id="loginEmail" type="email" required placeholder="name@example.com">
+        <input id="loginEmail"
+          type="email"
+          required
+          autocomplete="username"
+          placeholder="name@example.com">
       </div>
+
       <div class="field">
         <label>كلمة المرور</label>
-        <input id="loginPassword" type="password" required placeholder="كلمة المرور">
+        <input id="loginPassword"
+          type="password"
+          required
+          autocomplete="current-password"
+          placeholder="كلمة المرور">
       </div>
-      <button class="btn" type="submit">دخول</button>
+
+      <button class="btn" type="submit" id="loginSubmit">
+        دخول
+      </button>
+
     </form>
+
     <div class="form-foot">
       ليس لديك حساب؟
-      <button onclick="setPage('register')">أنشئ حسابًا</button>
+      <button onclick="setPage('register')">
+        أنشئ حسابًا
+      </button>
     </div>
-    <button class="btn btn-outline" style="width:100%;margin-top:12px" onclick="demoLogin('STUDENT')">معاينة المنصة كطالب</button>
+
   </div>`;
 }
+
+/* صفحة إنشاء حساب طالب */
 
 function registerPage() {
   return `<div class="form-wrap">
+
     <h2>إنشاء حساب طالب</h2>
+
     <p>ابدأ رحلتك التعليمية الآن</p>
+
     <form onsubmit="registerStudent(event)">
 
-        <div class="field"><label>الاسم الكامل</label><input id="regName" required></div>
-    <div class="field"><label>البريد الإلكتروني</label><input id="regEmail" type="email" required></div>
-    <div class="field"><label>كلمة المرور</label><input id="regPassword" type="password" minlength="6" required></div>
-    <div class="field"><label>الصف الدراسي</label>
-      <select id="regGrade" required>
-        <option value="">اختر الصف</option>
-        <option>أولى بكالوريا</option>
-        <option>تانية بكالوريا</option>
-        <option>تالتة ثانوي</option>
-      </select>
-    </div>
-    <button class="btn" type="submit">إنشاء الحساب</button>
+      <div class="field">
+        <label>الاسم الكامل</label>
+        <input id="regName"
+          required
+          maxlength="100"
+          autocomplete="name">
+      </div>
+
+      <div class="field">
+        <label>البريد الإلكتروني</label>
+        <input id="regEmail"
+          type="email"
+          required
+          autocomplete="email">
+      </div>
+
+      <div class="field">
+        <label>كلمة المرور</label>
+        <input id="regPassword"
+          type="password"
+          minlength="6"
+          required
+          autocomplete="new-password">
+      </div>
+
+      <div class="field">
+        <label>الصف الدراسي</label>
+
+        <select id="regGrade" required>
+          <option value="">اختر الصف</option>
+          <option>أولى بكالوريا</option>
+          <option>تانية بكالوريا</option>
+          <option>تالتة ثانوي</option>
+        </select>
+      </div>
+
+      <button class="btn" type="submit" id="registerSubmit">
+        إنشاء الحساب
+      </button>
+
     </form>
-    <div class="form-foot"><button onclick="setPage('login')">العودة لتسجيل الدخول</button></div>
+
+    <div class="form-foot">
+      <button onclick="setPage('login')">
+        العودة لتسجيل الدخول
+      </button>
+    </div>
+
   </div>`;
+    }
+/* =====================================
+   الجزء الثاني: ربط الحسابات بـ Supabase
+===================================== */
+
+/* التأكد من وجود اتصال Supabase */
+
+function checkSupabase() {
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient ||
+    !supabaseClient.auth
+  ) {
+    throw new Error("تعذر الاتصال بخدمة الحسابات");
+  }
 }
 
-function login(event) {
+/* جلب بيانات المستخدم من قاعدة البيانات */
+
+async function fetchProfile(authUser) {
+  checkSupabase();
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id,email,full_name,grade,role,permissions")
+    .eq("id", authUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Profile error:", error);
+    throw new Error("تعذر تحميل بيانات حسابك");
+  }
+
+  if (!data) {
+    throw new Error("لم يتم العثور على ملف حسابك في قاعدة البيانات");
+  }
+
+  return {
+    id: data.id,
+    email: data.email || authUser.email || "",
+    name: data.full_name || "طالب",
+    grade: data.grade || "",
+    role: data.role || "STUDENT",
+    permissions: Array.isArray(data.permissions)
+      ? data.permissions
+      : []
+  };
+}
+
+/* تسجيل الدخول الحقيقي */
+
+async function login(event) {
   event.preventDefault();
-  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+
+  const email = document.getElementById("loginEmail").value.trim();
   const password = document.getElementById("loginPassword").value;
 
-  const student = state.students.find(s => s.email === email && s.password === password);
-  const admin = state.admins.find(a => a.email === email && a.password === password);
+  const button = document.getElementById("loginSubmit");
 
-  if (student) {
-    state.user = { ...student, role: "STUDENT" };
-  } else if (admin) {
-    state.user = { ...admin, role: "ADMIN" };
-  } else {
-    toast("بيانات الدخول غير صحيحة");
-    return;
+  try {
+    checkSupabase();
+
+    button.disabled = true;
+    button.textContent = "جارٍ تسجيل الدخول...";
+
+    const { data, error } = await supabaseClient.auth
+      .signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    const profile = await fetchProfile(data.user);
+
+    state.user = profile;
+    state.grade = profile.grade;
+    state.page = "home";
+
+    render();
+
+    toast("تم تسجيل الدخول بنجاح");
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    let message = "تعذر تسجيل الدخول";
+
+    if (error.message?.toLowerCase().includes("invalid login")) {
+      message = "البريد الإلكتروني أو كلمة المرور غير صحيحة";
+    } else if (
+      error.message?.toLowerCase().includes("email not confirmed")
+    ) {
+      message = "يجب تأكيد البريد الإلكتروني أولاً";
+    } else if (error.message) {
+      message = error.message;
+    }
+
+    toast(message);
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "دخول";
+    }
   }
-
-  state.page = "home";
-  render();
 }
 
-function demoLogin(role) {
-  if (role === "OWNER") {
-    toast("تسجيل المالك التجريبي غير متاح");
-    return;
-  }
+/* إنشاء حساب طالب جديد */
 
-  state.user = {
-    id: "DEMO-STUDENT",
-    name: "طالب تجريبي",
-    email: "student@example.com",
-    role: "STUDENT",
-    permissions: []
-  };
-  state.page = "home";
-  render();
-}
-
-function registerStudent(event) {
+async function registerStudent(event) {
   event.preventDefault();
 
   const name = document.getElementById("regName").value.trim();
-  const email = document.getElementById("regEmail").value.trim().toLowerCase();
+  const email = document.getElementById("regEmail").value.trim();
   const password = document.getElementById("regPassword").value;
   const grade = document.getElementById("regGrade").value;
 
-  if (state.students.some(s => s.email === email)) {
-    toast("البريد الإلكتروني مسجل بالفعل");
+  const button = document.getElementById("registerSubmit");
+
+  if (!name || !email || !password || !grade) {
+    toast("يرجى استكمال جميع البيانات");
     return;
   }
 
-  const student = {
-    id: "ST-" + Date.now(),
-    name,
-    email,
-    password,
-    grade,
-    role: "STUDENT",
-    permissions: [],
-    createdAt: new Date().toISOString()
-  };
+  if (password.length < 6) {
+    toast("كلمة المرور يجب ألا تقل عن 6 أحرف");
+    return;
+  }
 
-  state.students.push(student);
-  saveData();
-  state.user = { ...student };
-  state.page = "home";
-  render();
+  try {
+    checkSupabase();
+
+    button.disabled = true;
+    button.textContent = "جارٍ إنشاء الحساب...";
+
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: name,
+          grade: grade
+        }
+      }
+    });
+
+    if (error) {
+      throw error;
+    }
+
+    /*
+      لا نرسل role من نموذج التسجيل.
+      قاعدة البيانات تنشئ الحساب بدور STUDENT.
+    */
+
+    if (data.session && data.user) {
+      const profile = await fetchProfile(data.user);
+
+      state.user = profile;
+      state.grade = profile.grade;
+      state.page = "home";
+
+      render();
+
+      toast("تم إنشاء حسابك بنجاح");
+
+    } else {
+      state.page = "login";
+      render();
+
+      toast("تم إنشاء الحساب. راجع بريدك الإلكتروني لتأكيده ثم سجل الدخول.");
+    }
+
+  } catch (error) {
+    console.error("Registration error:", error);
+
+    let message = error.message || "تعذر إنشاء الحساب";
+
+    if (message.toLowerCase().includes("already registered")) {
+      message = "هذا البريد الإلكتروني مسجل بالفعل";
+    }
+
+    toast(message);
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = "إنشاء الحساب";
+    }
+  }
 }
+
+/* استعادة الجلسة عند فتح الموقع */
+
+async function initializeApp() {
+  loadData();
+
+  try {
+    checkSupabase();
+
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if (error) {
+      throw error;
+    }
+
+    if (data.session?.user) {
+      state.user = await fetchProfile(data.session.user);
+      state.grade = state.user.grade;
+      state.page = "home";
+    } else {
+      state.user = null;
+      state.page = "welcome";
+    }
+
+  } catch (error) {
+    console.error("Initialization error:", error);
+
+    state.user = null;
+    state.page = "welcome";
+
+    toast(error.message || "تعذر تحميل الحساب");
+  }
+
+  render();
+
+  /* متابعة تغير حالة تسجيل الدخول */
+
+  if (
+    typeof supabaseClient !== "undefined" &&
+    supabaseClient.auth
+  ) {
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+
+      setTimeout(async () => {
+        try {
+          if (session?.user) {
+            state.user = await fetchProfile(session.user);
+            state.grade = state.user.grade;
+            state.page = "home";
+          } else {
+            state.user = null;
+            state.page = "welcome";
+          }
+
+          render();
+
+        } catch (error) {
+          console.error("Auth state error:", error);
+
+          state.user = null;
+          state.page = "welcome";
+
+          render();
+          toast("تعذر تحميل بيانات الحساب");
+        }
+      }, 0);
+
+    });
+  }
+}
+
+/* =====================================
+   الصفحات الرئيسية
+===================================== */
 
 function toggleSidebar() {
   state.sidebarOpen = !state.sidebarOpen;
@@ -341,395 +693,700 @@ function toggleSidebar() {
 }
 
 function homePage() {
-  const name = escapeHTML(state.user?.name || "طالب");
-  return `<section class="hero">
-    <h1>أهلاً ${name} 👋</h1>
-    <p>أهلاً بك في رحلتك نحو التفوق. اختر وجهتك التعليمية وابدأ.</p>
-    <div class="hero-actions">
-      <button class="btn" onclick="setPage('subjects')">ابدأ المذاكرة</button>
-      <button class="btn btn-outline" onclick="setPage('exams')">اختبر مستواك</button>
-    </div>
-  </section>
-  <div class="section-title"><h2>رحلتك الدراسية</h2></div>
-  <div class="stats-grid">
-    <div class="stat-card"><span>📚</span><h3>المواد</h3><strong>${subjects.length}</strong></div>
-    <div class="stat-card"><span>📝</span><h3>الامتحانات</h3><strong>0</strong></div>
-    <div class="stat-card"><span>🎯</span><h3>التقدم</h3><strong>0%</strong></div>
-  </div>
-  <div class="section-title"><h2>المواد الدراسية</h2><button onclick="setPage('subjects')">عرض الكل</button></div>
-  ${subjectCards(subjects.slice(0, 4))}`;
+  const user = currentUser();
+
+  return shell(`
+    <section class="welcome-card">
+      <div>
+        <span class="eyebrow">مرحباً بك في رحلتك التعليمية</span>
+
+        <h1>
+          أهلاً بك،
+          ${escapeHTML(user?.name || "طالب")}
+        </h1>
+
+        <p>
+          ابدأ يومك بخطوة جديدة نحو التفوق.
+        </p>
+      </div>
+
+      <div class="welcome-icon">🎓</div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <h2>ماذا تريد أن تفعل اليوم؟</h2>
+      </div>
+
+      <div class="cards-grid">
+
+        <div class="feature-card" onclick="setPage('subjects')">
+          <div class="feature-icon">📚</div>
+          <h3>المواد الدراسية</h3>
+          <p>اكتشف المواد والدروس التعليمية.</p>
+        </div>
+
+        <div class="feature-card" onclick="setPage('exams')">
+          <div class="feature-icon">📝</div>
+          <h3>الامتحانات</h3>
+          <p>اختبر معلوماتك وتدرب باستمرار.</p>
+        </div>
+
+        <div class="feature-card" onclick="setPage('library')">
+          <div class="feature-icon">📂</div>
+          <h3>المكتبة</h3>
+          <p>مكان واحد للمذكرات والملفات.</p>
+        </div>
+
+        <div class="feature-card" onclick="setPage('progress')">
+          <div class="feature-icon">📊</div>
+          <h3>تقدمي الدراسي</h3>
+          <p>تابع رحلتك التعليمية.</p>
+        </div>
+
+        <div class="feature-card" onclick="setPage('community')">
+          <div class="feature-icon">💬</div>
+          <h3>مجتمع الطلاب</h3>
+          <p>مساحة للتواصل والتعلم.</p>
+        </div>
+
+        <div class="feature-card" onclick="setPage('profile')">
+          <div class="feature-icon">👤</div>
+          <h3>حسابي</h3>
+          <p>راجع بيانات حسابك.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>الإعلانات</h2>
+
+      <div class="notice">
+        الإعلانات المعروضة هنا محفوظة على هذا الجهاز فقط،
+        وليست منشورة لجميع الطلاب.
+      </div>
+
+      ${state.announcements.length
+        ? state.announcements.map(item => `
+          <div class="announcement-card">
+            <h3>${escapeHTML(item.title)}</h3>
+            <p>${escapeHTML(item.text)}</p>
+          </div>
+        `).join("")
+        : `<p class="muted">لا توجد إعلانات محلية حالياً.</p>`
+      }
+    </section>
+  `);
 }
 
-function subjectCards(items) {
-  return `<div class="cards-grid">${items.map(s => `
-    <button class="subject-card" onclick="openSubject(${s.id})">
-      <span class="subject-icon">${s.icon}</span>
-      <h3>${escapeHTML(s.name)}</h3>
-      <p>${escapeHTML(s.description)}</p>
-      <small>${escapeHTML(s.grade)}</small>
-    </button>`).join("")}</div>`;
-}
+/* صفحة المواد */
 
 function subjectsPage() {
-  return `<div class="page-head"><h1>المواد الدراسية</h1><p>اختر المادة التي تريد مذاكرتها</p></div>
-    ${subjectCards(subjects)}`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">التعلم والمعرفة</span>
+      <h1>المواد الدراسية</h1>
+      <p>اختر المادة التي تريد مذاكرتها.</p>
+    </div>
+
+    <div class="cards-grid">
+      ${subjects.map(subject => `
+        <div class="subject-card"
+          onclick="openSubject(${subject.id})">
+
+          <div class="feature-icon">${subject.icon}</div>
+
+          <h3>${escapeHTML(subject.name)}</h3>
+
+          <p>${escapeHTML(subject.description)}</p>
+
+          <span class="subject-grade">
+            ${escapeHTML(subject.grade)}
+          </span>
+
+          <button class="btn btn-outline">
+            عرض المادة
+          </button>
+        </div>
+      `).join("")}
+    </div>
+  `);
 }
 
 function openSubject(id) {
-  state.subject = subjects.find(s => s.id === id);
-  state.page = "subject";
-  render();
+  state.subject = subjects.find(item => item.id === id);
+
+  if (!state.subject) {
+    toast("المادة غير موجودة");
+    return;
+  }
+
+  setPage("subject");
 }
 
 function subjectPage() {
-  if (!state.subject) return subjectsPage();
+  if (!state.subject) {
+    return subjectsPage();
+  }
 
-  return `<div class="page-head">
-    <button class="btn btn-outline" onclick="setPage('subjects')">← رجوع للمواد</button>
-    <h1>${escapeHTML(state.subject.name)}</h1>
-    <p>${escapeHTML(state.subject.description)}</p>
-  </div>
-  <div class="section-title"><h2>الدروس</h2></div>
-  <div class="lesson-list">${demoLessons.map(lesson => `
-    <div class="lesson-card">
-      <div><h3>${escapeHTML(lesson.title)}</h3><small>${lesson.duration}</small></div>
-      <button class="btn" onclick="openLesson(${lesson.id})">عرض الدرس</button>
-    </div>`).join("")}</div>`;
+  return shell(`
+    <button class="back-btn" onclick="setPage('subjects')">
+      ← العودة إلى المواد
+    </button>
+
+    <div class="page-heading">
+      <div class="feature-icon">${state.subject.icon}</div>
+
+      <h1>${escapeHTML(state.subject.name)}</h1>
+
+      <p>${escapeHTML(state.subject.description)}</p>
+    </div>
+
+    <section class="section">
+      <h2>الدروس التعليمية</h2>
+
+      ${demoLessons.map(lesson => `
+        <div class="lesson-card"
+          onclick="openLesson(${lesson.id})">
+
+          <div>
+            <h3>${escapeHTML(lesson.title)}</h3>
+            <p>${escapeHTML(lesson.duration)}</p>
+          </div>
+
+          <span>▶</span>
+        </div>
+      `).join("")}
+
+      <div class="notice">
+        هذه دروس تجريبية لعرض شكل المنصة.
+        سيتم ربط المحتوى الحقيقي لاحقاً.
+      </div>
+    </section>
+  `);
 }
 
 function openLesson(id) {
-  state.lesson = demoLessons.find(l => l.id === id);
-  state.page = "lesson";
-  render();
+  state.lesson = demoLessons.find(item => item.id === id);
+
+  if (!state.lesson) {
+    toast("الدرس غير موجود");
+    return;
+  }
+
+  setPage("lesson");
 }
 
 function lessonPage() {
-  if (!state.lesson) return subjectPage();
+  if (!state.lesson) {
+    return subjectPage();
+  }
 
-  return `<div class="page-head">
-    <button class="btn btn-outline" onclick="setPage('subject')">رجوع</button>
-    <h1>${escapeHTML(state.lesson.title)}</h1>
-    <p>مدة الدرس: ${state.lesson.duration}</p>
-  </div>
-  <div class="panel">
-    <div class="video-placeholder">🎬<p>مكان عرض الفيديو التعليمي</p></div>
-    <p>يمكن إضافة رابط الفيديو والملف التعليمي عند تجهيز محتوى الدرس.</p>
-  </div>`;
-}
+  return shell(`
+    <button class="back-btn" onclick="setPage('subject')">
+      ← العودة إلى المادة
+    </button>
+
+    <div class="page-heading">
+      <span class="eyebrow">الدرس التعليمي</span>
+
+      <h1>${escapeHTML(state.lesson.title)}</h1>
+
+      <p>مدة الدرس: ${escapeHTML(state.lesson.duration)}</p>
+    </div>
+
+    <div class="video-placeholder">
+      <div class="feature-icon">▶</div>
+      <h2>مساحة عرض الدرس</h2>
+      <p>سيتم إضافة رابط الفيديو والمحتوى التعليمي لاحقاً.</p>
+    </div>
+  `);
+  }
+/* =====================================
+   الجزء الثالث: بقية صفحات المنصة
+===================================== */
+
+/* الامتحانات */
 
 function examsPage() {
-  return `<div class="page-head"><h1>الامتحانات</h1><p>تدرب واختبر مستواك</p></div>
-  <div class="cards-grid">
-    <div class="panel"><h3>اختبار سريع</h3><p>اختبر معلوماتك في مجموعة قصيرة.</p><button class="btn" onclick="toast('الاختبارات قيد التجهيز')">ابدأ</button></div>
-    <div class="panel"><h3>امتحان شامل</h3><p>تدريب شامل على المنهج.</p><button class="btn" onclick="toast('الاختبارات قيد التجهيز')">ابدأ</button></div>
-  </div>`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">التقييم والتدريب</span>
+      <h1>الامتحانات</h1>
+      <p>استعد للامتحانات من خلال التدريب المستمر.</p>
+    </div>
+
+    <div class="cards-grid">
+
+      <div class="feature-card">
+        <div class="feature-icon">📝</div>
+        <h3>امتحان سريع</h3>
+        <p>اختبر معلوماتك في وقت قصير.</p>
+        <span class="badge">قريباً</span>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">📋</div>
+        <h3>امتحان شامل</h3>
+        <p>اختبار شامل على محتوى المنهج.</p>
+        <span class="badge">قريباً</span>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">🏆</div>
+        <h3>نتائجي</h3>
+        <p>تابع نتائج اختباراتك.</p>
+        <span class="badge">قريباً</span>
+      </div>
+
+    </div>
+  `);
 }
+
+/* المكتبة */
 
 function libraryPage() {
-  return `<div class="page-head"><h1>المكتبة</h1><p>ملخصات ومذكرات وملفات تعليمية</p></div>
-  <div class="empty-state"><span>📚</span><h3>المكتبة قيد التجهيز</h3><p>سيتم إضافة الملفات التعليمية قريبًا.</p></div>`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">مصادر التعلم</span>
+      <h1>المكتبة التعليمية</h1>
+      <p>مساحة المذكرات والملفات التعليمية.</p>
+    </div>
+
+    <div class="empty-state">
+      <div class="feature-icon">📚</div>
+      <h2>المكتبة قيد التجهيز</h2>
+      <p>سيتم إضافة المذكرات والملفات التعليمية قريباً.</p>
+    </div>
+  `);
 }
+
+/* التقدم الدراسي */
 
 function progressPage() {
-  return `<div class="page-head"><h1>تقدمي الدراسي</h1><p>تابع إنجازك وخطواتك</p></div>
-  <div class="panel"><h3>نسبة الإنجاز</h3><div class="progress-track"><div class="progress-fill" style="width:0%"></div></div><p>0% مكتمل</p></div>`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">إنجازاتك</span>
+      <h1>تقدمي الدراسي</h1>
+      <p>تابع تقدمك في رحلة البكالوريا.</p>
+    </div>
+
+    <div class="stats-grid">
+
+      <div class="stat-card">
+        <span>📚</span>
+        <h2>0</h2>
+        <p>دروس مكتملة</p>
+      </div>
+
+      <div class="stat-card">
+        <span>📝</span>
+        <h2>0</h2>
+        <p>امتحانات</p>
+      </div>
+
+      <div class="stat-card">
+        <span>🏆</span>
+        <h2>0%</h2>
+        <p>نسبة الإنجاز</p>
+      </div>
+
+    </div>
+
+    <div class="notice">
+      إحصائيات التقدم ستعمل بعد ربط الدروس والامتحانات بقاعدة البيانات.
+    </div>
+  `);
 }
+
+/* مجتمع الطلاب */
 
 function communityPage() {
-  return `<div class="page-head"><h1>مجتمع الطلاب</h1><p>مساحة للتواصل والتعاون الدراسي</p></div>
-  <div class="empty-state"><span>◎</span><h3>المجتمع قيد التطوير</h3><p>ستتوفر المجموعات والمناقشات لاحقًا.</p></div>`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">معاً نتعلم</span>
+      <h1>مجتمع الطلاب</h1>
+      <p>مساحة التواصل والتعاون بين الطلاب.</p>
+    </div>
+
+    <div class="empty-state">
+      <div class="feature-icon">💬</div>
+      <h2>المجتمع قيد التجهيز</h2>
+      <p>سيتم تفعيل المحادثات والمجموعات لاحقاً.</p>
+    </div>
+  `);
 }
+
+/* الإشعارات */
 
 function notificationsPage() {
-  const announcements = state.announcements || [];
-  return `<div class="page-head"><h1>الإشعارات</h1></div>
-  ${announcements.length ? announcements.map(a => `<div class="panel"><h3>${escapeHTML(a.title)}</h3><p>${escapeHTML(a.body)}</p></div>`).join("") :
-  `<div class="empty-state"><span>♢</span><h3>لا توجد إشعارات حاليًا</h3></div>`}`;
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">آخر المستجدات</span>
+      <h1>الإشعارات</h1>
+    </div>
+
+    <div class="empty-state">
+      <div class="feature-icon">🔔</div>
+      <h2>لا توجد إشعارات</h2>
+      <p>ستظهر هنا إشعارات حسابك عند تفعيل الخدمة.</p>
+    </div>
+  `);
 }
+
+/* الملف الشخصي */
 
 function profilePage() {
-  const user = state.user || {};
-  return `<div class="page-head"><h1>الملف الشخصي</h1></div>
-  <div class="panel">
-    <h3>${escapeHTML(user.name)}</h3>
-    <p>${escapeHTML(user.email)}</p>
-    <p>الصفة: ${roleName(user.role)}</p>
-    <p>الصف الدراسي: ${escapeHTML(user.grade || "غير محدد")}</p>
-  </div>`;
+  const user = currentUser();
+
+  if (!user) return loginPage();
+
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">حسابك الشخصي</span>
+      <h1>الملف الشخصي</h1>
+    </div>
+
+    <div class="profile-card">
+
+      <div class="profile-avatar">👤</div>
+
+      <h2>${escapeHTML(user.name)}</h2>
+
+      <p>${escapeHTML(user.email)}</p>
+
+      <div class="profile-info">
+        <div>
+          <span>الصف الدراسي</span>
+          <strong>${escapeHTML(user.grade || "غير محدد")}</strong>
+        </div>
+
+        <div>
+          <span>نوع الحساب</span>
+          <strong>${roleName(user.role)}</strong>
+        </div>
+
+        <div>
+          <span>رقم الحساب</span>
+          <strong>${escapeHTML(user.id)}</strong>
+        </div>
+      </div>
+
+      <button class="btn btn-outline"
+        onclick="logout()">
+        تسجيل الخروج
+      </button>
+
+    </div>
+  `);
 }
 
+/* الإعدادات */
+
 function settingsPage() {
-  return `<div class="page-head"><h1>الإعدادات</h1></div>
-  <div class="panel"><p>إعدادات الحساب والمنصة.</p><button class="btn btn-outline" onclick="logout()">تسجيل الخروج</button></div>`;
-                          }
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">تخصيص الحساب</span>
+      <h1>الإعدادات</h1>
+    </div>
+
+    <div class="settings-card">
+      <h3>الحساب</h3>
+      <p>إدارة جلسة تسجيل الدخول الخاصة بك.</p>
+
+      <button class="btn btn-outline"
+        onclick="logout()">
+        تسجيل الخروج
+      </button>
+    </div>
+
+    <div class="settings-card">
+      <h3>معلومات المنصة</h3>
+      <p>رحلة البكالوريا — منصة تعليمية مصرية.</p>
+      <p>الإصدار الأول المتصل بنظام الحسابات.</p>
+    </div>
+  `);
+}
+
+/* =====================================
+   لوحة الإدارة
+===================================== */
 
 function adminPage() {
   if (!isOwner() && !isAdmin()) {
-    toast("غير مسموح بالدخول");
-    return "";
+    toast("ليس لديك صلاحية الدخول");
+    return homePage();
   }
 
-  return `<div class="page-head">
-    <h1>${isOwner() ? "إدارة المنصة" : "لوحة المشرف"}</h1>
-    <p>${isOwner() ? "إدارة المالك" : "الأدوات الممنوحة للمشرف"}</p>
-  </div>
-  <div class="cards-grid">
-    ${isOwner() ? `<div class="panel">
-      <h3>إدارة المشرفين</h3>
-      <p>إضافة مشرفين وإدارة صلاحياتهم.</p>
-      <button class="btn" onclick="setPage('admins')">فتح إدارة المشرفين</button>
+  return shell(`
+    <div class="page-heading">
+      <span class="eyebrow">لوحة التحكم</span>
+
+      <h1>
+        ${isOwner() ? "لوحة المالك" : "لوحة المشرف"}
+      </h1>
+
+      <p>مرحباً ${escapeHTML(currentUser().name)}</p>
     </div>
-    <div class="panel">
-      <h3>إدارة الطلاب</h3>
-      <p>عرض حسابات الطلاب المسجلة على هذا الجهاز.</p>
-      <button class="btn" onclick="setPage('manageStudents')">عرض الطلاب</button>
-    </div>` : ""}
-    <div class="panel">
-      <h3>الإعلانات</h3>
-      <p>إدارة إعلانات المنصة.</p>
-      ${hasPermission("announcement_manage") ?
-        `<button class="btn" onclick="setPage('manageAnnouncements')">إدارة الإعلانات</button>` :
-        `<p>لا تمتلك صلاحية إدارة الإعلانات.</p>`}
+
+    ${isOwner() ? `
+      <div class="notice success">
+        أنت مسجل بصلاحية المالك OWNER من قاعدة البيانات.
+        لا يمكن إنشاء مالك آخر من واجهة التسجيل العامة.
+      </div>
+
+      <div class="cards-grid">
+
+        <div class="feature-card"
+          onclick="setPage('admins')">
+          <div class="feature-icon">🛡️</div>
+          <h3>إدارة المشرفين</h3>
+          <p>إدارة حسابات المشرفين وصلاحياتهم.</p>
+        </div>
+
+        <div class="feature-card"
+          onclick="setPage('manageStudents')">
+          <div class="feature-icon">👥</div>
+          <h3>إدارة الطلاب</h3>
+          <p>إدارة حسابات الطلاب.</p>
+        </div>
+
+        <div class="feature-card"
+          onclick="setPage('manageAnnouncements')">
+          <div class="feature-icon">📢</div>
+          <h3>الإعلانات</h3>
+          <p>إعلانات محلية على هذا الجهاز فقط.</p>
+        </div>
+
+      </div>
+    ` : `
+      <div class="notice">
+        صلاحيات المشرف محددة من قاعدة البيانات.
+      </div>
+
+      ${hasPermission("announcement_manage") ? `
+        <button class="btn"
+          onclick="setPage('manageAnnouncements')">
+          إدارة الإعلانات المحلية
+        </button>
+      ` : ""}
+    `}
+
+    <div class="notice warning">
+      إدارة المستخدمين وتعيين المشرفين تحتاج إلى إعداد
+      وظائف خلفية آمنة قبل تفعيلها.
+      هذه الواجهة لا تمنح أي صلاحيات إدارية بنفسها.
     </div>
-  </div>`;
+  `);
 }
+
+/* إدارة المشرفين */
 
 function adminsPage() {
   if (!isOwner()) {
     toast("هذه الصفحة للمالك فقط");
-    return "";
+    return homePage();
   }
 
-  return `<div class="page-head">
-    <button class="btn btn-outline" onclick="setPage('admin')">رجوع</button>
-    <h1>إدارة المشرفين</h1>
-  </div>
-  <div class="panel">
-    <form onsubmit="addAdmin(event)">
-      <div class="field"><label>اسم المشرف</label><input id="adminName" required></div>
-      <div class="field"><label>البريد الإلكتروني</label><input id="adminEmail" type="email" required></div>
-      <div class="field"><label>كلمة المرور</label><input id="adminPassword" type="password" minlength="6" required></div>
-      <div class="field"><label>الصلاحيات</label>
-        <label><input type="checkbox" value="announcement_manage" name="adminPermission"> إدارة الإعلانات</label>
-        <label><input type="checkbox" value="student_view" name="adminPermission"> عرض الطلاب</label>
-      </div>
-      <button class="btn" type="submit">إضافة مشرف</button>
-    </form>
-  </div>
-  <div class="section-title"><h2>المشرفون الحاليون</h2></div>
-  ${state.admins.map(a => `<div class="panel admin-row">
-    <div><h3>${escapeHTML(a.name)}</h3><p>${escapeHTML(a.email)}</p></div>
-    <button class="btn btn-danger" onclick="removeAdmin('${a.id}')">حذف</button>
-  </div>`).join("") || `<div class="empty-state">لا يوجد مشرفون مضافون</div>`}`;
+  return shell(`
+    <button class="back-btn" onclick="setPage('admin')">
+      ← العودة إلى لوحة الإدارة
+    </button>
+
+    <div class="page-heading">
+      <h1>إدارة المشرفين</h1>
+      <p>إدارة صلاحيات فريق المنصة.</p>
+    </div>
+
+    <div class="notice warning">
+      لم يتم تفعيل إنشاء المشرفين بعد.
+      سنربط هذه الصفحة بوظيفة خلفية آمنة تتحقق من هوية المالك
+      قبل إنشاء أي مشرف أو تعديل صلاحياته.
+    </div>
+  `);
 }
 
-function addAdmin(event) {
-  event.preventDefault();
-
-  if (!isOwner()) {
-    toast("المالك فقط يستطيع إضافة المشرفين");
-    return;
-  }
-
-  const name = document.getElementById("adminName").value.trim();
-  const email = document.getElementById("adminEmail").value.trim().toLowerCase();
-  const password = document.getElementById("adminPassword").value;
-  const permissions = [...document.querySelectorAll('input[name="adminPermission"]:checked')]
-    .map(el => el.value);
-
-  if (state.admins.some(a => a.email === email) ||
-      state.students.some(s => s.email === email)) {
-    toast("البريد الإلكتروني مستخدم بالفعل");
-    return;
-  }
-
-  state.admins.push({
-    id: "AD-" + Date.now(),
-    name,
-    email,
-    password,
-    role: "ADMIN",
-    permissions,
-    createdAt: new Date().toISOString()
-  });
-
-  saveData();
-  toast("تمت إضافة المشرف");
-  render();
-}
-
-function removeAdmin(id) {
-  if (!isOwner()) {
-    toast("المالك فقط يستطيع حذف المشرفين");
-    return;
-  }
-
-  state.admins = state.admins.filter(a => a.id !== id);
-  saveData();
-  render();
-}
+/* إدارة الطلاب */
 
 function manageStudentsPage() {
   if (!isOwner()) {
     toast("هذه الصفحة للمالك فقط");
-    return "";
+    return homePage();
   }
 
-  return `<div class="page-head">
-    <button class="btn btn-outline" onclick="setPage('admin')">رجوع</button>
-    <h1>إدارة الطلاب</h1>
-    <p>عدد الطلاب المسجلين: ${state.students.length}</p>
-  </div>
-  ${state.students.map(s => `<div class="panel admin-row">
-    <div><h3>${escapeHTML(s.name)}</h3>
-      <p>${escapeHTML(s.email)}</p>
-      <small>${escapeHTML(s.grade || "")}</small>
+  return shell(`
+    <button class="back-btn" onclick="setPage('admin')">
+      ← العودة إلى لوحة الإدارة
+    </button>
+
+    <div class="page-heading">
+      <h1>إدارة الطلاب</h1>
+      <p>إدارة حسابات الطلاب المسجلين.</p>
     </div>
-    <button class="btn btn-danger" onclick="removeStudent('${s.id}')">حذف</button>
-  </div>`).join("") || `<div class="empty-state">لا يوجد طلاب مسجلون</div>`}`;
+
+    <div class="notice warning">
+      إدارة الطلاب لم يتم تفعيلها بعد.
+      سيتم ربطها بقاعدة البيانات من خلال صلاحيات آمنة،
+      ولن يتم حذف أي حساب من المتصفح مباشرة.
+    </div>
+  `);
 }
 
-function removeStudent(id) {
-  if (!isOwner()) {
-    toast("المالك فقط يستطيع حذف الطلاب");
-    return;
-  }
-
-  state.students = state.students.filter(s => s.id !== id);
-  saveData();
-  render();
-}
+/* إدارة الإعلانات المحلية */
 
 function manageAnnouncementsPage() {
-  if (!isOwner() && !hasPermission("announcement_manage")) {
-    toast("ليس لديك صلاحية إدارة الإعلانات");
-    return "";
+  if (
+    !isOwner() &&
+    !hasPermission("announcement_manage")
+  ) {
+    toast("ليس لديك صلاحية");
+    return homePage();
   }
 
-  return `<div class="page-head">
-    <button class="btn btn-outline" onclick="setPage('admin')">رجوع</button>
-    <h1>إدارة الإعلانات</h1>
-  </div>
-  <div class="panel">
-    <form onsubmit="addAnnouncement(event)">
-      <div class="field"><label>عنوان الإعلان</label><input id="announcementTitle" required></div>
-      <div class="field"><label>نص الإعلان</label><textarea id="announcementBody" required></textarea></div>
-      <button class="btn" type="submit">نشر الإعلان</button>
+  return shell(`
+    <button class="back-btn" onclick="setPage('admin')">
+      ← العودة إلى لوحة الإدارة
+    </button>
+
+    <div class="page-heading">
+      <h1>إدارة الإعلانات</h1>
+      <p>إضافة إعلانات محفوظة على جهازك.</p>
+    </div>
+
+    <div class="notice warning">
+      تنبيه: الإعلانات هنا محلية فقط،
+      ولا تظهر للطلاب الآخرين.
+    </div>
+
+    <form onsubmit="addAnnouncement(event)"
+      class="settings-card">
+
+      <div class="field">
+        <label>عنوان الإعلان</label>
+        <input id="announcementTitle"
+          required maxlength="100">
+      </div>
+
+      <div class="field">
+        <label>نص الإعلان</label>
+        <textarea id="announcementText"
+          required maxlength="1000"></textarea>
+      </div>
+
+      <button class="btn" type="submit">
+        إضافة الإعلان
+      </button>
+
     </form>
-  </div>
-  ${state.announcements.map(a => `<div class="panel">
-    <h3>${escapeHTML(a.title)}</h3><p>${escapeHTML(a.body)}</p>
-    <button class="btn btn-danger" onclick="removeAnnouncement('${a.id}')">حذف</button>
-  </div>`).join("")}`;
+
+    <h2>الإعلانات الحالية</h2>
+
+    ${state.announcements.map((item, index) => `
+      <div class="announcement-card">
+        <h3>${escapeHTML(item.title)}</h3>
+        <p>${escapeHTML(item.text)}</p>
+
+        <button class="btn btn-danger"
+          onclick="removeAnnouncement(${index})">
+          حذف
+        </button>
+      </div>
+    `).join("") || "<p>لا توجد إعلانات.</p>"}
+  `);
 }
 
 function addAnnouncement(event) {
   event.preventDefault();
 
-  if (!isOwner() && !hasPermission("announcement_manage")) {
-    toast("ليس لديك صلاحية");
+  const title = document.getElementById("announcementTitle")
+    .value.trim();
+
+  const text = document.getElementById("announcementText")
+    .value.trim();
+
+  if (!title || !text) {
+    toast("أدخل عنوان الإعلان ونصه");
     return;
   }
 
   state.announcements.unshift({
-    id: "AN-" + Date.now(),
-    title: document.getElementById("announcementTitle").value.trim(),
-    body: document.getElementById("announcementBody").value.trim(),
-    createdAt: new Date().toISOString()
+    title,
+    text,
+    created_at: new Date().toISOString()
   });
 
-  saveData();
-  toast("تم نشر الإعلان");
+  saveAnnouncements();
   render();
+
+  toast("تم حفظ الإعلان على هذا الجهاز");
 }
 
-function removeAnnouncement(id) {
+function removeAnnouncement(index) {
   if (!isOwner() && !hasPermission("announcement_manage")) {
     toast("ليس لديك صلاحية");
     return;
   }
 
-  state.announcements = state.announcements.filter(a => a.id !== id);
-  saveData();
+  if (!confirm("هل تريد حذف هذا الإعلان؟")) return;
+
+  state.announcements.splice(index, 1);
+
+  saveAnnouncements();
   render();
+
+  toast("تم حذف الإعلان");
 }
+
+/* =====================================
+   تشغيل الصفحات
+===================================== */
 
 function render() {
   if (!app) return;
 
-  if (state.page === "admins" && !isOwner()) {
-    state.page = "home";
-    toast("هذه الصفحة للمالك فقط");
+  const pages = {
+    welcome: welcomePage,
+    login: loginPage,
+    register: registerPage,
+    home: homePage,
+    subjects: subjectsPage,
+    subject: subjectPage,
+    lesson: lessonPage,
+    exams: examsPage,
+    library: libraryPage,
+    progress: progressPage,
+    community: communityPage,
+    notifications: notificationsPage,
+    profile: profilePage,
+    settings: settingsPage,
+    admin: adminPage,
+    admins: adminsPage,
+    manageStudents: manageStudentsPage,
+    manageAnnouncements: manageAnnouncementsPage
+  };
+
+  const pageFunction = pages[state.page] || welcomePage;
+
+  try {
+    app.innerHTML = pageFunction();
+  } catch (error) {
+    console.error("Render error:", error);
+
+    app.innerHTML = `
+      <div class="form-wrap">
+        <h2>حدث خطأ أثناء عرض الصفحة</h2>
+        <p>أعد تحميل الموقع وحاول مرة أخرى.</p>
+        <button class="btn" onclick="location.reload()">
+          إعادة التحميل
+        </button>
+      </div>
+    `;
   }
-
-  if (state.page === "manageStudents" && !isOwner()) {
-    state.page = "home";
-    toast("هذه الصفحة للمالك فقط");
-  }
-
-  let content = "";
-
-  switch (state.page) {
-    case "welcome":
-      app.innerHTML = welcomePage();
-      return;
-    case "login":
-      app.innerHTML = loginPage();
-      return;
-    case "register":
-      app.innerHTML = registerPage();
-      return;
-    case "home":
-      content = homePage();
-      break;
-    case "subjects":
-      content = subjectsPage();
-      break;
-    case "subject":
-      content = subjectPage();
-      break;
-    case "lesson":
-      content = lessonPage();
-      break;
-    case "exams":
-      content = examsPage();
-      break;
-    case "library":
-      content = libraryPage();
-      break;
-    case "progress":
-      content = progressPage();
-      break;
-    case "community":
-      content = communityPage();
-      break;
-    case "notifications":
-      content = notificationsPage();
-      break;
-    case "profile":
-      content = profilePage();
-      break;
-    case "settings":
-      content = settingsPage();
-      break;
-    case "admin":
-      content = adminPage();
-      break;
-    case "admins":
-      content = adminsPage();
-      break;
-    case "manageStudents":
-      content = manageStudentsPage();
-      break;
-    case "manageAnnouncements":
-      content = manageAnnouncementsPage();
-      break;
-    default:
-      content = homePage();
-  }
-
-  app.innerHTML = shell(content);
 }
 
-loadData();
-render();
+/* =====================================
+   بداية تشغيل التطبيق
+===================================== */
+
+initializeApp();
