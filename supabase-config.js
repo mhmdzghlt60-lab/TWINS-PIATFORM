@@ -1,4 +1,9 @@
-const supabaseUrl = 'https://' + 'iyiksxplsfzzfaupjcna.supabase.co';
-const supabaseKey = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
+const SUPABASE_URL = "https://iyiksxplsfzzfaupjcna.supabase.co";
 
-const _supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
