@@ -1,221 +1,171 @@
-const SUPABASE_URL = 'https://supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
-const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const OWNER_EMAIL = 'mhmdzghlt60@gmail.com';
+let isLoginMode = true;
+let isOwner = false;
 
-let isLogin = true;
-let isCurrentUserAdmin = false;
+// 1. التحقق من حالة المستخدم وصلاحية المالك عند فتح أي صفحة
+async function initAuth() {
+  const { data: { user } } = await _supabase.auth.getUser();
+  const isAdminPage = window.location.pathname.includes('admin.html');
 
-function showToast(msg, isError = false) {
-  const toast = document.getElementById('toast');
-  toast.innerText = msg;
-  toast.style.background = isError ? '#ef4444' : '#10b981';
-  toast.style.color = isError ? '#fff' : '#07110e';
-  toast.style.display = 'block';
-  setTimeout(() => { toast.style.display = 'none'; }, 3500);
+  if (!user) {
+    if (isAdminPage) window.location.href = 'login.html';
+    updateHeaderUI(null, false);
+    loadSubjects();
+    return;
+  }
+
+  const { data: profile } = await _supabase.from('profiles').select('*').eq('id', user.id).single();
+  isOwner = (user.email.toLowerCase() === OWNER_EMAIL) || (profile && profile.role === 'admin');
+
+  if (isAdminPage && !isOwner) {
+    alert('غير مسموح بالدخول: هذه الصفحة للمالك فقط');
+    window.location.href = 'index.html';
+    return;
+  }
+
+  updateHeaderUI(profile?.full_name || user.email, isOwner);
+  if (isAdminPage) loadAdminSubjects();
+  else loadSubjects();
 }
 
-function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+// 2. تحديث أزرار الشريط العلوي (إخفاء زر المالك عن الطلاب)
+function updateHeaderUI(userName, ownerStatus) {
+  const nav = document.getElementById('nav-actions');
+  if (!nav) return;
 
-function switchAuthMode() {
-  isLogin = !isLogin;
-  document.getElementById('auth-title').innerText = isLogin ? 'تسجيل الدخول' : 'إنشاء حساب طالب جديد';
-  document.getElementById('auth-btn').innerText = isLogin ? 'دخول' : 'تسجيل';
-  document.getElementById('auth-switch').innerText = isLogin ? 'ليس لديك حساب؟ أنشئ حساب طالب جديد' : 'لديك حساب بالفعل؟ سجل دخولك';
-  document.getElementById('auth-name').style.display = isLogin ? 'none' : 'block';
+  if (!userName) {
+    nav.innerHTML = `<a href="login.html" class="btn">تسجيل الدخول</a>`;
+  } else {
+    nav.innerHTML = `
+      <span style="font-size:14px; color:#94a3b8;">أهلاً، <strong style="color:#fff;">${userName}</strong></span>
+      ${ownerStatus ? `<a href="admin.html" class="btn btn-admin">👑 لوحة المالك</a>` : ''}
+      <button class="btn btn-outline" onclick="logout()">خروج</button>
+    `;
+  }
+}
+
+// 3. دوال صفحة تسجيل الدخول (login.html)
+function toggleAuthMode() {
+  isLoginMode = !isLoginMode;
+  document.getElementById('auth-title').innerText = isLoginMode ? 'تسجيل الدخول' : 'إنشاء حساب طالب جديد';
+  document.getElementById('auth-btn').innerText = isLoginMode ? 'دخول' : 'تسجيل';
+  document.getElementById('auth-switch').innerText = isLoginMode ? 'ليس لديك حساب؟ أنشئ حساباً جديداً' : 'لديك حساب بالفعل؟ سجل دخولك';
+  document.getElementById('auth-name').style.display = isLoginMode ? 'none' : 'block';
 }
 
 async function handleAuth() {
   const email = document.getElementById('auth-email').value.trim();
   const password = document.getElementById('auth-pass').value;
   const fullName = document.getElementById('auth-name').value.trim();
+  if (!email || !password) return alert('أدخل البريد الإلكتروني وكلمة المرور');
 
-  if (!email || !password) { showToast('أدخل البريد الإلكتروني وكلمة المرور', true); return; }
-
-  if (isLogin) {
-    const { error } = await _supabase.auth.signInWithPassword({ email, password });
-    if (error) { showToast('خطأ في الدخول: ' + error.message, true); return; }
-    closeModal('auth-modal');
-    showToast('تم تسجيل الدخول بنجاح');
-    await checkUserSession();
-    await loadSubjects();
+  if (isLoginMode) {
+    const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+    if (error) return alert('خطأ في الدخول: ' + error.message);
+    window.location.href = (data.user.email.toLowerCase() === OWNER_EMAIL) ? 'admin.html' : 'index.html';
   } else {
-    const { error } = await _supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName } }
-    });
-    if (error) { showToast('خطأ: ' + error.message, true); return; }
-    showToast('تم إنشاء الحساب! يمكنك تسجيل الدخول الآن');
-    switchAuthMode();
+    const { error } = await _supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+    if (error) return alert('خطأ: ' + error.message);
+    alert('تم إنشاء الحساب بنجاح! سجل دخولك الآن.');
+    toggleAuthMode();
   }
-}
-
-async function checkUserSession() {
-  const { data: { user } } = await _supabase.auth.getUser();
-  const nav = document.getElementById('nav-actions');
-  isCurrentUserAdmin = false;
-
-  if (!user) {
-    nav.innerHTML = `<button class="btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>`;
-    return;
-  }
-
-  const { data: profile } = await _supabase.from('profiles').select('*').eq('id', user.id).single();
-  
-  if (profile && profile.role === 'admin') {
-    isCurrentUserAdmin = true;
-  }
-
-  nav.innerHTML = `
-    <span style="font-size:14px; color:#d1d5db;">مرحباً، <strong>${profile?.full_name || 'طالب'}</strong></span>
-    ${isCurrentUserAdmin ? `<button class="btn btn-admin" onclick="openAdminPanel()">👑 لوحة المالك</button>` : ''}
-    <button class="btn btn-outline" onclick="logout()">خروج</button>
-  `;
 }
 
 async function logout() {
   await _supabase.auth.signOut();
-  isCurrentUserAdmin = false;
-  showToast('تم تسجيل الخروج');
-  await checkUserSession();
-  await loadSubjects();
+  window.location.href = 'index.html';
 }
 
-async function openAdminPanel() {
-  if (!isCurrentUserAdmin) return;
-  openModal('admin-modal');
-  const { data } = await _supabase.from('subjects').select('*').order('created_at', { ascending: true });
-  const select = document.getElementById('admin-subjects-select');
-  select.innerHTML = '<option value="">اختر المادة...</option>';
-  if (data) {
-    data.forEach(sub => {
-      select.innerHTML += `<option value="${sub.id}">${sub.title}</option>`;
-    });
-  }
+// 4. دوال لوحة المالك (admin.html)
+async function loadAdminSubjects() {
+  const sel = document.getElementById('admin-subjects-select');
+  if (!sel) return;
+  const { data } = await _supabase.from('subjects').select('*');
+  sel.innerHTML = '<option value="">اختر المادة...</option>';
+  if (data) data.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.title}</option>`);
 }
 
 async function addSubject() {
-  if (!isCurrentUserAdmin) return;
+  if (!isOwner) return;
   const title = document.getElementById('sub-title').value.trim();
   const description = document.getElementById('sub-desc').value.trim();
-  if (!title) { showToast('اكتب اسم المادة أولاً', true); return; }
-
+  if (!title) return alert('اكتب اسم المادة');
   const { error } = await _supabase.from('subjects').insert([{ title, description }]);
-  if (error) { showToast('خطأ: ' + error.message, true); return; }
-
-  showToast('تمت إضافة المادة بنجاح');
+  if (error) return alert('خطأ: ' + error.message);
+  alert('تمت إضافة المادة بنجاح!');
   document.getElementById('sub-title').value = '';
   document.getElementById('sub-desc').value = '';
-  openAdminPanel();
-  loadSubjects();
-}
-
-async function deleteSubject(id) {
-  if (!isCurrentUserAdmin || !confirm('هل أنت متأكد من حذف هذه المادة وجميع دروسها؟')) return;
-  const { error } = await _supabase.from('subjects').delete().eq('id', id);
-  if (error) { showToast('خطأ في الحذف: ' + error.message, true); return; }
-  showToast('تم حذف المادة');
-  loadSubjects();
+  loadAdminSubjects();
 }
 
 async function addLesson() {
-  if (!isCurrentUserAdmin) return;
+  if (!isOwner) return;
   const subject_id = document.getElementById('admin-subjects-select').value;
   const title = document.getElementById('lesson-title').value.trim();
   const video_url = document.getElementById('lesson-video').value.trim();
   const fileInput = document.getElementById('lesson-file');
   let pdf_url = document.getElementById('lesson-pdf-url').value.trim();
-
-  if (!subject_id || !title) { showToast('اختر المادة واكتب عنوان الدرس', true); return; }
+  if (!subject_id || !title) return alert('اختر المادة واكتب عنوان الدرس');
 
   const btn = document.getElementById('publish-btn');
-  btn.innerText = 'جاري الرفع والنشر...';
-  btn.disabled = true;
+  btn.innerText = 'جاري الرفع...'; btn.disabled = true;
 
   if (fileInput.files.length > 0) {
     const file = fileInput.files[0];
-    const ext = file.name.split('.').pop();
-    const safeName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
-
-    const { error: uploadError } = await _supabase.storage.from('materials').upload(safeName, file);
-    if (uploadError) {
-      showToast('فشل رفع الملف: ' + uploadError.message, true);
-      btn.innerText = 'نشر الدرس';
-      btn.disabled = false;
-      return;
-    }
-
-    const { data: urlData } = _supabase.storage.from('materials').getPublicUrl(safeName);
-    pdf_url = urlData.publicUrl;
+    const safeName = `${Date.now()}.${file.name.split('.').pop()}`;
+    const { error: upErr } = await _supabase.storage.from('materials').upload(safeName, file);
+    if (upErr) { btn.innerText = 'نشر الدرس'; btn.disabled = false; return alert('خطأ رفع الملف: ' + upErr.message); }
+    pdf_url = _supabase.storage.from('materials').getPublicUrl(safeName).data.publicUrl;
   }
 
   const { error } = await _supabase.from('lessons').insert([{ subject_id, title, video_url, pdf_url }]);
-  btn.innerText = 'نشر الدرس';
-  btn.disabled = false;
-
-  if (error) { showToast('خطأ في نشر الدرس: ' + error.message, true); return; }
-
-  showToast('تم نشر الدرس بنجاح!');
+  btn.innerText = 'نشر الدرس'; btn.disabled = false;
+  if (error) return alert('خطأ: ' + error.message);
+  alert('تم نشر الدرس بنجاح!');
   document.getElementById('lesson-title').value = '';
-  document.getElementById('lesson-video').value = '';
-  document.getElementById('lesson-pdf-url').value = '';
   fileInput.value = '';
+}
+
+async function deleteSubject(id) {
+  if (!isOwner || !confirm('حذف المادة وجميع دروسها؟')) return;
+  await _supabase.from('subjects').delete().eq('id', id);
   loadSubjects();
 }
 
 async function deleteLesson(id) {
-  if (!isCurrentUserAdmin || !confirm('حذف هذا الدرس؟')) return;
-  const { error } = await _supabase.from('lessons').delete().eq('id', id);
-  if (error) { showToast('خطأ: ' + error.message, true); return; }
-  showToast('تم حذف الدرس');
+  if (!isOwner || !confirm('حذف الدرس؟')) return;
+  await _supabase.from('lessons').delete().eq('id', id);
   loadSubjects();
 }
 
+// 5. عرض المواد والدروس في الصفحة الرئيسية (index.html)
 async function loadSubjects() {
   const grid = document.getElementById('subjects-grid');
-  const { data: subjects, error } = await _supabase
-    .from('subjects')
-    .select('*, lessons(*)')
-    .order('created_at', { ascending: true });
+  if (!grid) return;
 
-  if (error) {
-    grid.innerHTML = `<p style="text-align:center; grid-column:1/-1; color:#ef4444;">حدث خطأ في تحميل البيانات</p>`;
-    return;
-  }
+  const { data, error } = await _supabase.from('subjects').select('*, lessons(*)');
+  if (error) return grid.innerHTML = `<p style="color:#ef4444; text-align:center;">خطأ: ${error.message}</p>`;
+  if (!data || data.length === 0) return grid.innerHTML = `<p style="color:#94a3b8; text-align:center; grid-column:1/-1;">لا توجد مواد مضافة بعد.</p>`;
 
-  if (!subjects || subjects.length === 0) {
-    grid.innerHTML = `<p style="text-align:center; grid-column:1/-1; color:#9ca3af;">لم يتم إضافة مواد دراسية بعد.</p>`;
-    return;
-  }
-
-  grid.innerHTML = subjects.map(sub => `
+  grid.innerHTML = data.map(sub => `
     <div class="card">
-      <div>
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h3>${sub.title}</h3>
-          ${isCurrentUserAdmin ? `<button class="btn btn-danger" onclick="deleteSubject(${sub.id})">حذف المادة</button>` : ''}
-        </div>
-        <p>${sub.description || ''}</p>
-        
-        <div style="margin-top: 12px;">
-          ${sub.lessons && sub.lessons.length > 0 ? sub.lessons.map(l => `
-            <div class="lesson-item">
-              <span style="font-size:14px;">📖 ${l.title}</span>
-              <div class="lesson-links" style="display:flex; align-items:center;">
-                ${l.video_url ? `<a href="${l.video_url}" target="_blank" class="link-video">▶ فيديو</a>` : ''}
-                ${l.pdf_url ? `<a href="${l.pdf_url}" target="_blank" class="link-pdf">📄 ملف</a>` : ''}
-                ${isCurrentUserAdmin ? `<button class="btn btn-danger" style="margin-right:5px;" onclick="deleteLesson(${l.id})">✕</button>` : ''}
-              </div>
-            </div>
-          `).join('') : `<p style="font-size:12px; color:#6b7280;">لا توجد دروس مضافة في هذه المادة بعد.</p>`}
-        </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3>${sub.title}</h3>
+        ${isOwner ? `<button class="btn btn-danger" onclick="deleteSubject(${sub.id})">حذف</button>` : ''}
       </div>
+      <p style="color:#94a3b8; font-size:14px; margin-bottom:12px;">${sub.description || ''}</p>
+      ${(sub.lessons || []).map(l => `
+        <div class="lesson-item">
+          <span>📖 ${l.title}</span>
+          <div class="lesson-links">
+            ${l.video_url ? `<a href="${l.video_url}" target="_blank" class="link-video">▶ فيديو</a>` : ''}
+            ${l.pdf_url ? `<a href="${l.pdf_url}" target="_blank" class="link-pdf">📄 ملف</a>` : ''}
+            ${isOwner ? `<button class="btn btn-danger" onclick="deleteLesson(${l.id})">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('')}
     </div>
   `).join('');
 }
 
-(async function init() {
-  await checkUserSession();
-  await loadSubjects();
-})();
+initAuth();
