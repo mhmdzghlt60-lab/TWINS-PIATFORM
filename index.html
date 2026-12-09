@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>رحلة البكالوريا | المنصة التعليمية</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root { --bg: #07110e; --card: #0e1d18; --border: #1d3b31; --primary: #10b981; --text: #f3f4f6; --muted: #9ca3af; --danger: #ef4444; }
@@ -91,7 +93,7 @@
     const SUPABASE_URL = 'https://supabase.co';
     const SUPABASE_KEY = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
     const OWNER_EMAIL = 'mhmdzghlt60@gmail.com';
-    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let isLogin = true;
     let isOwner = false;
@@ -169,9 +171,3 @@
       if (error) return alert('خطأ من السيرفر: ' + error.message);
       alert('تمت إضافة المادة بنجاح');
       document.getElementById('sub-title').value = '';
-      document.getElementById('sub-desc').value = '';
-      openAdmin();
-      loadSubjects();
-    }
-
-    async function deleteSubject(id) {
