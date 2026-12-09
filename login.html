@@ -1,75 +1,167 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل الدخول | رحلة البكالوريا</title>
-    <style>
-        body { font-family: Tahoma, Arial, sans-serif; background: #f4f7f6; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .box { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 380px; }
-        h2 { text-align: center; color: #2c3e50; margin-bottom: 20px; }
-        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; margin-top: 10px; }
-        button:hover { background: #219150; }
-        .toggle { text-align: center; margin-top: 15px; color: #2980b9; cursor: pointer; font-size: 14px; }
-        #msg { text-align: center; margin-top: 10px; font-size: 14px; color: #e74c3c; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07110e">
+  <title>رحلة البكالوريا | رحلتك نحو التفوق</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07110e;
+      --card: #0e1d18;
+      --card-hover: #132720;
+      --border: #1d3b31;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+    
+    header {
+      background: rgba(14, 29, 24, 0.95); border-bottom: 1px solid var(--border);
+      padding: 15px 5%; display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; color: var(--primary); }
+    .logo-mark {
+      width: 38px; height: 38px; background: var(--primary); color: var(--bg);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 22px;
+    }
+    .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    
+    .btn {
+      background: var(--primary); color: var(--bg); border: none; padding: 9px 18px;
+      border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 14px; transition: 0.2s;
+    }
+    .btn:hover { background: var(--primary-dark); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-admin { background: #2563eb; color: #fff; }
+    .btn-admin:hover { background: #1d4ed8; }
+    .btn-danger { background: var(--danger); color: #fff; padding: 5px 10px; font-size: 12px; }
+
+    .hero { text-align: center; padding: 50px 20px 30px; max-width: 750px; margin: auto; }
+    .hero h1 { font-size: 32px; font-weight: 900; margin-bottom: 10px; color: #fff; }
+    .hero p { color: var(--muted); font-size: 16px; }
+
+    .container { max-width: 1100px; margin: 20px auto 60px; padding: 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; transition: 0.25s; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .card:hover { border-color: var(--primary); transform: translateY(-3px); }
+    .card h3 { color: var(--primary); font-size: 20px; margin-bottom: 8px; }
+    .card p { color: var(--muted); font-size: 14px; margin-bottom: 15px; }
+
+    .lesson-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .lesson-links a {
+      text-decoration: none; font-size: 12px; font-weight: 700; padding: 4px 10px;
+      border-radius: 6px; margin-right: 5px; display: inline-block;
+    }
+    .link-video { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .link-pdf { background: rgba(16, 185, 129, 0.15); color: #34d399; }
+
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
+      z-index: 1000; justify-content: center; align-items: center; padding: 15px;
+    }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 25px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 15px; left: 15px; background: var(--danger); color: #fff;
+      border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: bold;
+    }
+    input, select, textarea {
+      width: 100%; padding: 11px; margin: 8px 0; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: #fff; font-size: 14px;
+    }
+    label { font-size: 13px; color: var(--muted); display: block; margin-top: 8px; }
+    
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: var(--bg);
+      padding: 12px 20px; border-radius: 10px; font-weight: 700; display: none; z-index: 2000;
+    }
+  </style>
 </head>
 <body>
 
-<div class="box">
-    <h2 id="form-title">تسجيل الدخول</h2>
-    <input type="text" id="fullname" placeholder="الاسم الكامل (للحسابات الجديدة)" style="display: none;">
-    <input type="email" id="email" placeholder="البريد الإلكتروني" required>
-    <input type="password" id="password" placeholder="كلمة المرور" required>
-    <button onclick="handleAuth()" id="submit-btn">دخول</button>
-    <div class="toggle" onclick="toggleMode()" id="toggle-text">ليس لديك حساب؟ أنشئ حساباً جديداً</div>
-    <div id="msg"></div>
-</div>
+  <header>
+    <div class="logo">
+      <div class="logo-mark">ر</div>
+      <span>رحلة البكالوريا</span>
+    </div>
+    <div class="nav-actions" id="nav-actions">
+      <button class="btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>
+    </div>
+  </header>
 
-<script src="https://jsdelivr.net"></script>
-<script src="supabase-config.js"></script>
-<script>
-    let isLogin = true;
+  <section class="hero">
+    <h1>رحلتك نحو التفوق تبدأ من هنا</h1>
+    <p>منصتك التعليمية المتكاملة لجميع دروس وملخصات البكالوريا</p>
+  </section>
 
-    function toggleMode() {
-        isLogin = !isLogin;
-        document.getElementById('form-title').innerText = isLogin ? 'تسجيل الدخول' : 'إنشاء حساب طالب جديد';
-        document.getElementById('submit-btn').innerText = isLogin ? 'دخول' : 'تسجيل';
-        document.getElementById('toggle-text').innerText = isLogin ? 'ليس لديك حساب؟ أنشئ حساباً جديداً' : 'لديك حساب بالفعل؟ سجل دخولك';
-        document.getElementById('fullname').style.display = isLogin ? 'none' : 'block';
-        document.getElementById('msg').innerText = '';
-    }
+  <main class="container">
+    <div id="subjects-grid" class="grid">
+      <p style="text-align:center; grid-column: 1/-1; color: var(--muted);">جاري تحميل المواد الدراسية...</p>
+    </div>
+  </main>
 
-    async function handleAuth() {
-        const email = document.getElementById('email').value;
-        const password = document.getElementById('password').value;
-        const fullName = document.getElementById('fullname').value;
-        const msg = document.getElementById('msg');
-        msg.innerText = 'جاري المعالجة...';
+  <!-- نافذة تسجيل الدخول وإنشاء الحساب -->
+  <div id="auth-modal" class="modal">
+    <div class="modal-box">
+      <button class="close-btn" onclick="closeModal('auth-modal')">✕</button>
+      <h2 id="auth-title" style="color: var(--primary); margin-bottom: 15px;">تسجيل الدخول</h2>
+      <input type="text" id="auth-name" placeholder="الاسم الكامل" style="display: none;">
+      <input type="email" id="auth-email" placeholder="البريد الإلكتروني">
+      <input type="password" id="auth-pass" placeholder="كلمة المرور">
+      <button class="btn" style="width: 100%; margin-top: 10px;" id="auth-btn" onclick="handleAuth()">دخول</button>
+      <p style="text-align: center; margin-top: 15px; font-size: 13px; color: var(--muted); cursor: pointer;" id="auth-switch" onclick="switchAuthMode()">
+        ليس لديك حساب؟ أنشئ حساب طالب جديد
+      </p>
+    </div>
+  </div>
 
-        if (isLogin) {
-            const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
-            if (error) { msg.innerText = 'خطأ: ' + error.message; return; }
+  <!-- نافذة لوحة تحكم المالك (لا تظهر إلا للمالك فقط) -->
+  <div id="admin-modal" class="modal">
+    <div class="modal-box">
+      <button class="close-btn" onclick="closeModal('admin-modal')">✕</button>
+      <h2 style="color: var(--primary); margin-bottom: 15px;">👑 لوحة تحكم المالك</h2>
+      
+      <h4 style="margin-bottom: 5px;">1. إضافة مادة جديدة</h4>
+      <input type="text" id="sub-title" placeholder="اسم المادة (مثلاً: الرياضيات)">
+      <input type="text" id="sub-desc" placeholder="وصف مختصر للمادة">
+      <button class="btn" style="width: 100%;" onclick="addSubject()">إضافة المادة</button>
 
-            const { data: profile } = await _supabase.from('profiles').select('role').eq('id', data.user.id).single();
-            if (profile && profile.role === 'admin') {
-                window.location.href = 'admin.html';
-            } else {
-                window.location.href = 'index.html';
-            }
-        } else {
-            const { data, error } = await _supabase.auth.signUp({
-                email,
-                password,
-                options: { data: { full_name: fullName } }
-            });
-            if (error) { msg.innerText = 'خطأ: ' + error.message; return; }
-            msg.style.color = '#27ae60';
-            msg.innerText = 'تم إنشاء الحساب بنجاح! يمكنك تسجيل الدخول الآن.';
-            toggleMode();
-        }
-    }
-</script>
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+
+      <h4 style="margin-bottom: 5px;">2. إضافة درس أو رفع ملف</h4>
+      <select id="admin-subjects-select"><option value="">اختر المادة...</option></select>
+      <input type="text" id="lesson-title" placeholder="عنوان الدرس أو الملخص">
+      <input type="url" id="lesson-video" placeholder="رابط فيديو يوتيوب (اختياري)">
+      
+      <label>اختر ملف PDF أو صورة من جهازك مباشرة:</label>
+      <input type="file" id="lesson-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx">
+      
+      <input type="url" id="lesson-pdf-url" placeholder="أو ضع رابط خارجي للملف (اختياري)">
+      <button class="btn" style="width: 100%; margin-top: 10px;" id="publish-btn" onclick="addLesson()">نشر الدرس</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="https://jsdelivr.net"></script>
+  <script src="app.js"></script>
 </body>
 </html>
