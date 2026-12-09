@@ -8,85 +8,67 @@
   <style>
     :root {
       --bg: #050d0a;
-      --surface: #0b1914;
-      --surface-light: #11261f;
-      --border: rgba(16, 185, 129, 0.2);
+      --card: #0b1914;
+      --border: rgba(16, 185, 129, 0.25);
       --primary: #10b981;
-      --primary-glow: rgba(16, 185, 129, 0.35);
       --text: #f8fafc;
       --muted: #94a3b8;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
-    body {
-      background: radial-gradient(circle at top right, #0d261e 0%, var(--bg) 55%);
-      color: var(--text); min-height: 100vh; line-height: 1.6;
-    }
+    body { background: radial-gradient(circle at top, #0d261e 0%, var(--bg) 60%); color: var(--text); min-height: 100vh; }
     header {
-      background: rgba(11, 25, 20, 0.85); backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border); padding: 16px 6%;
-      display: flex; justify-content: space-between; align-items: center;
-      position: sticky; top: 0; z-index: 100;
+      background: rgba(11, 25, 20, 0.9); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 15px 6%;
+      display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100;
     }
-    .logo { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 21px; color: #fff; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; color: #fff; }
     .logo-mark {
-      width: 40px; height: 40px; background: linear-gradient(135deg, #10b981, #059669);
-      color: #050d0a; border-radius: 12px; display: flex; align-items: center;
-      justify-content: center; font-weight: 900; font-size: 22px; box-shadow: 0 0 15px var(--primary-glow);
+      width: 38px; height: 38px; background: var(--primary); color: #050d0a;
+      border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px;
     }
     .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .btn {
-      background: linear-gradient(135deg, #10b981, #059669); color: #050d0a;
-      border: none; padding: 10px 20px; border-radius: 10px; font-weight: 800;
-      cursor: pointer; font-size: 14px; transition: 0.25s; box-shadow: 0 4px 12px var(--primary-glow);
+      background: var(--primary); color: #050d0a; border: none; padding: 9px 18px;
+      border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 14px; transition: 0.2s;
     }
-    .btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
-    .btn-admin { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35); }
-    .btn-outline { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text); box-shadow: none; }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; padding: 5px 10px; font-size: 12px; box-shadow: none; }
-    .btn-danger:hover { background: var(--danger); color: #fff; }
-
-    .hero { text-align: center; padding: 60px 20px 35px; max-width: 800px; margin: auto; }
+    .btn:hover { filter: brightness(1.1); }
+    .btn-admin { background: #2563eb; color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #f87171; padding: 4px 10px; font-size: 12px; }
+    .hero { text-align: center; padding: 50px 20px 30px; max-width: 750px; margin: auto; }
     .badge {
       display: inline-block; background: rgba(16, 185, 129, 0.12); border: 1px solid var(--border);
-      color: var(--primary); padding: 5px 16px; border-radius: 50px; font-size: 13px; font-weight: 700; margin-bottom: 15px;
+      color: var(--primary); padding: 5px 15px; border-radius: 50px; font-size: 13px; font-weight: 700; margin-bottom: 12px;
     }
-    .hero h1 { font-size: 36px; font-weight: 900; margin-bottom: 12px; background: linear-gradient(to left, #fff, #6ee7b7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .hero p { color: var(--muted); font-size: 17px; }
-
-    .container { max-width: 1150px; margin: 20px auto 70px; padding: 0 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-      padding: 24px; transition: 0.3s; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-    }
-    .card:hover { border-color: var(--primary); transform: translateY(-4px); }
-    .card h3 { color: var(--primary); font-size: 21px; font-weight: 800; }
+    .hero h1 { font-size: 34px; font-weight: 900; margin-bottom: 10px; color: #fff; }
+    .hero p { color: var(--muted); font-size: 16px; }
+    .container { max-width: 1100px; margin: 20px auto 60px; padding: 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+    .card h3 { color: var(--primary); font-size: 20px; }
     .lesson-item {
-      background: var(--bg); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px;
-      padding: 12px 14px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--bg); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px;
+      padding: 10px 12px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .lesson-links { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-    .lesson-links a {
-      text-decoration: none; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px;
-    }
+    .lesson-links { display: flex; gap: 6px; align-items: center; }
+    .lesson-links a { text-decoration: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
     .modal {
-      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
-      backdrop-filter: blur(6px); z-index: 1000; justify-content: center; align-items: center; padding: 15px;
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+      z-index: 1000; justify-content: center; align-items: center; padding: 15px;
     }
     .modal-box {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-      padding: 28px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; position: relative;
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 25px; width: 100%; max-width: 450px; max-height: 90vh; overflow-y: auto; position: relative;
     }
     .close-btn {
-      position: absolute; top: 16px; left: 16px; background: rgba(239,68,68,0.2); color: #f87171;
-      border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: bold;
+      position: absolute; top: 15px; left: 15px; background: var(--danger); color: #fff;
+      border: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: bold;
     }
     input, select {
-      width: 100%; padding: 12px 14px; margin: 8px 0; background: var(--bg);
+      width: 100%; padding: 11px; margin: 8px 0; background: var(--bg);
       border: 1px solid var(--border); border-radius: 10px; color: #fff; font-size: 14px;
     }
-    input:focus, select:focus { outline: none; border-color: var(--primary); }
   </style>
 </head>
 <body>
@@ -113,7 +95,6 @@
     </div>
   </main>
 
-  <!-- نافذة تسجيل الدخول -->
   <div id="auth-modal" class="modal">
     <div class="modal-box">
       <button class="close-btn" onclick="closeModal('auth-modal')">✕</button>
@@ -126,20 +107,16 @@
     </div>
   </div>
 
-  <!-- نافذة لوحة تحكم المالك -->
   <div id="admin-modal" class="modal">
     <div class="modal-box">
       <button class="close-btn" onclick="closeModal('admin-modal')">✕</button>
       <h2 style="color:var(--primary); margin-bottom:15px;">👑 لوحة تحكم المالك</h2>
-      
-      <h4 style="color:#fff; margin-bottom:4px;">1. إضافة مادة جديدة</h4>
+      <h4>1. إضافة مادة جديدة</h4>
       <input type="text" id="sub-title" placeholder="اسم المادة (مثلاً: الرياضيات)">
       <input type="text" id="sub-desc" placeholder="وصف مختصر للمادة">
       <button class="btn" style="width:100%;" onclick="addSubject()">إضافة المادة</button>
-      
-      <hr style="border:0; border-top:1px solid var(--border); margin:20px 0;">
-      
-      <h4 style="color:#fff; margin-bottom:4px;">2. إضافة درس أو رفع ملف</h4>
+      <hr style="border:0; border-top:1px solid var(--border); margin:18px 0;">
+      <h4>2. إضافة درس أو رفع ملف</h4>
       <select id="admin-subjects-select"><option value="">اختر المادة...</option></select>
       <input type="text" id="lesson-title" placeholder="عنوان الدرس">
       <input type="url" id="lesson-video" placeholder="رابط فيديو يوتيوب (اختياري)">
@@ -150,27 +127,15 @@
     </div>
   </div>
 
-  <!-- تحميل مكتبة Supabase والاتصال الآمن -->
+  <script src="https://jsdelivr.net"></script>
   <script>
-    const sdkScript = document.createElement('script');
-    sdkScript.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    sdkScript.onload = startPlatform;
-    sdkScript.onerror = function() {
-      document.getElementById('subjects-grid').innerHTML = '<p style="color:#ef4444; text-align:center; grid-column:1/-1;">تعذر الاتصال بالسيرفر، تأكد من اتصال الإنترنت.</p>';
-    };
-    document.head.appendChild(sdkScript);
+    const SUPABASE_URL = 'https://' + 'iyiksxplsfzzfaupjcna.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
+    const OWNER_EMAIL = 'mhmdzghlt60@gmail.com';
+    const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    let _supabase = null;
     let isLogin = true;
     let isOwner = false;
-    const OWNER_EMAIL = 'mhmdzghlt60@gmail.com';
-
-    function startPlatform() {
-      const url = 'https://' + 'iyiksxplsfzzfaupjcna.supabase.co';
-      const key = 'sb_publishable_ZH-uyDW-6jkcb-E173Gajw_LcOyCB-A';
-      _supabase = window.supabase.createClient(url, key);
-      refreshApp();
-    }
 
     function openModal(id) { document.getElementById(id).style.display = 'flex'; }
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
@@ -191,3 +156,42 @@
 
       if (isLogin) {
         const { error } = await _supabase.auth.signInWithPassword({ email, password });
+        if (error) return alert('خطأ في الدخول: ' + error.message);
+        closeModal('auth-modal');
+        await refreshApp();
+      } else {
+        const { error } = await _supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        if (error) return alert('خطأ: ' + error.message);
+        alert('تم إنشاء الحساب بنجاح! سجل دخولك الآن.');
+        switchAuthMode();
+      }
+    }
+
+    async function refreshApp() {
+      const badge = document.getElementById('status-badge');
+      const nav = document.getElementById('nav-actions');
+      const { data: { user } } = await _supabase.auth.getUser();
+      isOwner = false;
+
+      if (!user) {
+        badge.innerText = '✨ منصتك التعليمية المتكاملة للبكالوريا';
+        nav.innerHTML = `<button class="btn" onclick="openModal('auth-modal')">تسجيل الدخول</button>`;
+      } else {
+        const { data: profile } = await _supabase.from('profiles').select('*').eq('id', user.id).single();
+        isOwner = (user.email.toLowerCase() === OWNER_EMAIL) || (profile && profile.role === 'admin');
+        badge.innerText = isOwner ? `👑 وضع المالك: ${user.email}` : `👋 أهلاً بك يا ${profile?.full_name || user.email}`;
+        nav.innerHTML = `
+          ${isOwner ? `<button class="btn btn-admin" onclick="openAdmin()">👑 لوحة المالك</button>` : ''}
+          <button class="btn btn-outline" onclick="logout()">خروج</button>
+        `;
+      }
+      await loadSubjects();
+    }
+
+    async function logout() {
+      await _supabase.auth.signOut();
+      await refreshApp();
+    }
+
+    async function openAdmin() {
+      if (!isOwner) return;
