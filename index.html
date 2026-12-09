@@ -3,39 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>رحلة البكالوريا | المنصة التعليمية</title>
-  <link href="https://googleapis.com" rel="stylesheet">
+  <meta name="theme-color" content="#07110e">
+  <title>رحلة البكالوريا | رحلتك نحو التفوق</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 </head>
 <body>
-  <header>
-    <div class="logo">
-      <div class="logo-mark">ر</div>
-      <span>رحلة البكالوريا</span>
+  <div id="app">
+    <div class="loading-screen">
+      <div class="brand-mark">ر</div>
+      <h1>رحلة البكالوريا</h1>
+      <p>رحلتك نحو التفوق تبدأ من هنا</p>
+      <div class="loader"></div>
     </div>
-    <div class="nav-actions" id="nav-actions">
-      <a href="login.html" class="btn">تسجيل الدخول</a>
-    </div>
-  </header>
-
-  <section class="hero">
-    <div class="badge">✨ منصتك التعليمية المتكاملة للبكالوريا</div>
-    <h1>رحلتك نحو التفوق تبدأ من هنا</h1>
-    <p>جميع الدروس، الملخصات، والشروحات منظمة في مكان واحد</p>
-  </section>
-
-  <main class="container">
-    <div id="subjects-grid" class="grid">
-      <p style="text-align:center; grid-column:1/-1; color:#94a3b8;">جاري تحميل المواد الدراسية...</p>
-    </div>
-  </main>
-
-  <script src="https://jsdelivr.net"></script>
-  <script src="supabase-config.js"></script>
-  <script>
-    document.write('<script src="https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
-  </script>
-  <script src="supabase-config.js"></script>
+  </div>
+  <div id="toast" class="toast"></div>
   <script src="app.js"></script>
 </body>
 </html>
